@@ -108,7 +108,7 @@ News-and-Document-Summarization-Fact-Checking-System/
 │   ├── code(for_service).ipynb          # 서비스 실행 및 최종 발표
 │   └── code(for_eval).ipynb             # 성능 평가 및 실험
 ├── docs/
-│   └── VeriFive_최종발표.pptx
+│   └── VeriFive_기본프로젝트_결과보고서.pptx
 ├── basicTasks/
 │   ├── 1-1 문서 데이터 수집 및 전처리/
 │   ├── 1-2 문서 청킹 및 임베딩 구성/
@@ -135,7 +135,7 @@ News-and-Document-Summarization-Fact-Checking-System/
 | 경로 | 설명 |
 | --- | --- |
 | [notebooks/](notebooks/) | 서비스 실행·발표용 코드 및 성능 평가용 코드 |
-| [docs/](docs/) | 최종 발표 자료 |
+| [docs/](docs/) | 기본 프로젝트 결과보고서 |
 | [basicTasks/](basicTasks/) | 기본 과업별 구현 코드·결과·보고서·시연 영상 |
 | [challengeTasks/](challengeTasks/) | 도전 과업의 비교 실험 및 평가 |
 | [data/](data/) | 벡터 저장소 및 DB-only 비교용 스냅샷 정보 |
@@ -393,7 +393,7 @@ NVIDIA L4 GPU 환경에서 동일한 Qwen2.5-14B-Instruct-AWQ 모델을 사용�
 
 RAG는 핵심사실 재현율, 근거 지지율 및 반복 답변 일치에서 no-RAG보다 높은 결과를 보였습니다. 핵심사실 10개가 누락된 사례를 바탕으로 수치·날짜·조건의 재현 품질을 개선 과제로 선정하였습니다.
 
-[최종 발표 자료](docs/VeriFive_최종발표.pptx)
+[상세 보고서](docs/VeriFive_기본프로젝트_결과보고서.pptx)
 
 ### 12.5. 자동 평가 기능
 
