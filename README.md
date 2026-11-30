@@ -45,11 +45,11 @@ VeriFive는 사용자의 자연어 질문이나 주장을 바탕으로 관련 �
 | 데이터 전처리 | 기사 본문 및 메타데이터 추출, 노이즈 정제, URL 정규화와 데이터 검증 |
 | 하이브리드 청킹 | 문단·의미 경계와 토큰 크기 제한을 결합한 분할 |
 | 임베딩 및 검색 | BGE-M3와 FAISS IndexFlatIP를 활용한 근거 검색 |
-| 영속적 저장 | Google Drive에 인덱스, 청크, 설정 누적 저장 및 복원 |
+| 영속적 저장 | Google Drive에 인덱스, 청크, 설정 누적 저장 및 불러오기 |
 | RAG 답변 | 기사 근거 기반 한국어 답변, 인용 검사 및 출처 제공 |
 | 팩트체크 | 생성된 근거 기반 답변을 활용한 주장 판정 |
 | 답변 비교 | 실시간 수집 기반 RAG, 일반 LLM, 기존 저장 DB 기반 RAG 비교 |
-| 배치 평가 | 여러 질문에 대한 순차 평가, 결과 집계 및 CSV 출력 |
+| 자동 및 배치 평가 (평가용) | 답변 품질 지표 계산, 여러 질문의 순차 평가 및 CSV 출력 |
 
 ## 3. 시스템 아키텍처
 
@@ -70,7 +70,7 @@ flowchart TD
         Q --> N[일반 LLM 비교]
         Q --> D[저장 DB 기반 RAG 비교]
         V --> D
-        A --> X[응답 및 평가]
+        A --> X[응답 및 출처]
         N --> X
         D --> X
         X --> WEB
@@ -107,8 +107,8 @@ Google Drive는 팀 공동 작업 및 운영 데이터 저장소로 사용하며
 News-and-Document-Summarization-Fact-Checking-System/
 ├── README.md
 ├── notebooks/
-│   ├── code(for_eval).ipynb             # 최신 기준 코드 (서비스·평가 포함)
-│   └── code(for_service).ipynb          # 이전 서비스용 코드
+│   ├── code(for_service).ipynb          # 서비스 실행 및 최종 발표
+│   └── code(for_eval).ipynb             # 성능 평가 및 실험
 ├── docs/
 │   └── VeriFive_최종발표.pptx
 ├── basicTasks/
@@ -131,20 +131,18 @@ News-and-Document-Summarization-Fact-Checking-System/
         ├── article_vector.index
         ├── article_chunks.json
         ├── vector_config.json
-        └── db_snapshot_ids.json         # DB-only 평가용 추가 파일
+        └── db_snapshot_ids.json         # DB-only RAG 검색 대상 기사 ID
 ```
 
 | 경로 | 설명 |
 | --- | --- |
-| [notebooks/](notebooks/) | 최종 구현 및 이전 서비스 코드 |
+| [notebooks/](notebooks/) | 서비스 실행·발표용 코드 및 성능 평가용 코드 |
 | [docs/](docs/) | 최종 발표 자료 |
 | [basicTasks/](basicTasks/) | 기본 과업별 구현 코드·결과·보고서·시연 영상 |
 | [challengeTasks/](challengeTasks/) | 도전 과업의 비교 실험 및 평가 |
 | [data/](data/) | 벡터 저장소 및 DB-only 비교용 스냅샷 정보 |
 
-[최신 평가용 노트북](notebooks/code%28for_eval%29.ipynb)을 기준으로 실행합니다. [이전 서비스용 노트북](notebooks/code%28for_service%29.ipynb)은 이전 버전입니다.
-
-`db_snapshot_ids.json`은 DB-only 비교에 사용할 추가 파일이며, 저장소에 등록된 벡터 저장 파일 3종과 구분합니다.
+[서비스용 노트북](notebooks/code%28for_service%29.ipynb)은 서비스 실행 및 최종 발표에 사용하며, [평가용 노트북](notebooks/code%28for_eval%29.ipynb)은 동일한 핵심 처리 구조를 기반으로 자동 평가 및 배치 평가 기능을 제공합니다.
 
 ## 6. 실행 방법
 
@@ -157,14 +155,13 @@ News-and-Document-Summarization-Fact-Checking-System/
 
 ### 환경 설정 및 실행
 
-1. [notebooks/code(for_eval).ipynb](notebooks/code%28for_eval%29.ipynb)를 내려받아 Colab에서 엽니다.
+1. [notebooks/code(for_service).ipynb](notebooks/code%28for_service%29.ipynb)를 내려받아 Colab에서 엽니다.
 2. GPU 런타임을 설정한 뒤 패키지 설치 셀을 실행합니다.
 3. Colab 보안 비밀에 아래 인증 정보 이름을 등록하고 노트북 접근을 허용합니다.
 4. Google Drive를 마운트하고 `SAVE_DIR`을 자신의 환경에 맞게 설정합니다.
-5. 기존 데이터로 시작하려면 [data/chunking_vectorDB/](data/chunking_vectorDB/)의 벡터 저장 파일 3종을 `SAVE_DIR`로 복사합니다. DB-only 평가 범위를 재사용하는 경우 `db_snapshot_ids.json`도 함께 준비하고, 해당 파일을 읽는 최신 코드와 경로를 확인합니다. 데이터 복원 방법은 [data/README.md](data/README.md)를 참고합니다.
-6. 수집·전처리, 청킹·임베딩, 벡터 저장·복원·검색, RAG 및 파이프라인 관련 셀을 순서대로 실행합니다.
-7. 평가 기능(CELL 22)을 초기화한 뒤 CELL 24의 UI 구현부를 실행합니다. GitHub 웹 배포 관련 셀은 실행하지 않습니다.
-8. ngrok URL을 통해 웹 인터페이스에 접속합니다. Colab 런타임 및 서버가 실행 중이어야 합니다. 고정 배포 URL은 제공하지 않으며 실행 시 출력된 URL을 사용합니다.
+5. 수집·전처리, 청킹·임베딩, 벡터 저장·불러오기·검색, RAG 및 파이프라인 관련 셀을 순서대로 실행합니다.
+6. 서비스용 노트북의 CELL 23(UI 구현부)을 실행합니다.
+7. ngrok URL을 통해 웹 인터페이스에 접속합니다. Colab 런타임 및 서버가 실행 중이어야 합니다. 고정 배포 URL은 제공하지 않으며 실행 시 출력된 URL을 사용합니다.
 
 | Colab Secret | 설명 |
 | --- | --- |
@@ -172,7 +169,11 @@ News-and-Document-Summarization-Fact-Checking-System/
 | `NAVER_CLIENT_SECRET` | NAVER API Hub Client Secret |
 | `NGROK_TOKEN` | ngrok 인증 토큰 |
 
-인증 정보는 GitHub에 저장하지 않습니다. 외부 접속용 터널과 평가 API는 개발·시연 환경에 해당하며, 공개 운영 전 인증과 접근 제어 등의 보완이 필요합니다.
+인증 정보는 Colab 보안 비밀로 관리합니다. 외부 접속용 터널은 개발·시연 환경에 해당하며, 공개 운영 환경에는 인증 및 접근 제어가 필요합니다.
+
+### 평가용 노트북 실행
+
+[평가용 노트북](notebooks/code%28for_eval%29.ipynb)은 동일한 실행 환경과 인증 정보를 사용합니다. 평가 기능(CELL 22)을 초기화한 뒤 CELL 24(UI 구현부)를 실행하면 자동 평가 및 배치 평가를 이용할 수 있습니다.
 
 ## 7. 사용 방법
 
@@ -189,17 +190,17 @@ News-and-Document-Summarization-Fact-Checking-System/
 삼성전자와 SK하이닉스의 HBM 공급 확대 소식을 알려줘.
 ```
 
-답변과 출처는 실행 시점의 수집 결과에 따라 달라지므로 예시 질문에 대한 고정된 정답을 제시하지 않습니다.
+답변과 출처는 실행 시점의 기사 수집 결과에 따라 달라집니다.
 
 ### 7.2. 답변 비교
 
 - **일반 LLM과 비교**: 동일 모델의 근거 기반 RAG 답변과 근거 없는 일반 LLM 답변을 확인합니다.
 - **DB 보관 기사만 쓴 RAG와 비교**: 실시간 기사 수집 이전에 고정된 기사 집합을 대상으로 검색한 결과와 실시간 수집 기반 답변을 비교합니다.
-- 답변의 인용 출처 및 평가 지표를 함께 확인합니다. DB-only 비교 범위는 스냅샷 설정에 따라 달라집니다.
+- 답변과 인용 출처를 비교합니다. DB-only 검색 범위는 스냅샷 설정에 따라 달라집니다.
 
-### 7.3. 배치 평가
+### 7.3. 배치 평가 (평가용 노트북)
 
-1. **평가** 탭에서 질문을 한 줄에 하나씩 입력합니다.
+1. 평가용 노트북을 실행하고 **평가** 탭에서 질문을 한 줄에 하나씩 입력합니다.
 2. 정답 문장을 함께 입력하려면 `질문 ||| 정답 문장` 형식을 사용합니다.
 3. **평가 실행**을 누르고 진행 상태와 결과 표를 확인합니다.
 4. 완료 후 평가 결과를 CSV로 내려받을 수 있습니다.
@@ -244,7 +245,7 @@ News-and-Document-Summarization-Fact-Checking-System/
 | `article_chunks.json` | 청크 본문 및 기사 메타데이터 |
 | `vector_config.json` | 벡터 저장 및 검증 설정 |
 
-Google Drive에 세 파일을 함께 저장·복원합니다. IndexFlatIP는 정규화된 float32 벡터를 인덱스 자체에 저장하므로 별도의 임베딩 배열 파일은 필요하지 않습니다. 공개용 데이터 구성 및 복원 방법은 [data/README.md](data/README.md)를 참고합니다.
+Google Drive에 세 파일을 함께 저장하고 불러옵니다. IndexFlatIP는 정규화된 float32 벡터를 인덱스 자체에 저장합니다. 데이터 파일의 구조는 [data/README.md](data/README.md)에 정리되어 있습니다.
 
 ### 8.4. 벡터 검색
 
@@ -277,7 +278,7 @@ Google Drive에 세 파일을 함께 저장·복원합니다. IndexFlatIP는 정
 | 생성 모델 | Qwen2.5 | Qwen2.5 | Qwen2.5 |
 | 출처 제공 | 지원 | 미지원 | 지원 |
 
-DB-only RAG는 고정된 기사 ID 집합을 사용해 실시간 수집 이전의 데이터로 답변을 생성합니다. `db_snapshot_ids.json`은 이 평가 대상 기사 ID를 재사용하기 위한 별도 파일이며, 임베딩·인덱스 복원에 필요한 세 파일과는 역할이 다릅니다.
+DB-only RAG는 고정된 기사 ID 집합을 사용해 실시간 수집 이전의 데이터로 답변을 생성합니다. `db_snapshot_ids.json`은 DB-only RAG의 검색 대상 기사 ID를 기록하는 파일입니다.
 
 ## 9. 소프트웨어 설계
 
@@ -292,26 +293,35 @@ DB-only RAG는 고정된 기사 ID 집합을 사용해 실시간 수집 이전�
 | `ArticleChunker` | 기사 청킹 |
 | `ChunkEmbedder` | 임베딩 및 인덱스 생성 |
 | `VectorStoreManager` | 벡터 저장 및 누적 관리 |
-| `VectorLoadManager` | 저장 데이터 복원 |
-| `VectorSearchManager` | 질문 임베딩 및 벡터 검색 |
+| `VectorLoadManager` | 저장 데이터 불러오기 |
+| `VectorSearchManager` | 질문 임베딩 및 벡터 검색 (평가용 호출 경로) |
 | `VectorRepository` | 벡터 저장소 통합 관리 |
 | `EvidencePipeline` | 기사 수집부터 벡터 저장까지의 처리 흐름 관리 |
 | `RAGGenerator` | 모델 적재 및 RAG/no-RAG 답변 생성 |
-| `EvalLog` | 평가 결과 기록 및 집계 |
+| `EvalLog` | 평가 결과 기록 및 집계 (평가용) |
 
-공통 데이터 구조, 생성자·메서드 인자를 통한 의존성 전달, 내부 로직의 은닉화, 수집원 인터페이스 등을 활용합니다. Colab 기반 개발 환경을 고려하여 최종 구현은 노트북 형식으로 유지합니다.
+공통 데이터 구조, 생성자·메서드 인자를 통한 의존성 전달, 내부 로직의 은닉화, 수집원 인터페이스 등을 활용합니다. Colab 기반 개발 환경에 맞춰 최종 구현은 노트북 형식으로 구성하였습니다.
+
+서비스용은 `_search_evidence()` 함수를 통해 벡터 검색을 수행하고, 평가용은 `VectorSearchManager.search()`를 호출합니다. 두 코드의 핵심 검색 방식은 L2 정규화 및 FAISS 내적 검색으로 동일합니다.
 
 ## 10. 웹 서비스 구현 및 API 연동
 
 FastAPI가 웹 화면과 API를 제공하고 Uvicorn으로 서버를 실행합니다. ngrok은 Colab 서버의 외부 접속을 담당합니다. 사용자 요청을 작업 큐에 등록하고 Job ID를 반환합니다. 프론트엔드는 진행률과 작업 상태를 조회하며 백엔드는 작업을 순차적으로 처리합니다.
+
+### 공통 API
 
 | Method | Endpoint | 기능 |
 | --- | --- | --- |
 | GET | `/` | 메인 화면 |
 | POST | `/api/ask` | 질문 처리 요청 |
 | GET | `/api/ask/status/{job_id}` | 작업 상태 및 결과 조회 |
-| POST | `/api/eval/batch` | 배치 평가 요청 |
 | POST | `/api/db/freeze` | DB 스냅샷 기사 ID 갱신 |
+
+### 평가용 추가 API
+
+| Method | Endpoint | 기능 |
+| --- | --- | --- |
+| POST | `/api/eval/batch` | 배치 평가 요청 |
 | GET | `/api/eval/summary` | 누적 평가 결과 |
 | GET | `/api/eval/csv/{job_id}` | 평가 결과 CSV 다운로드 |
 
@@ -339,7 +349,7 @@ FastAPI가 웹 화면과 API를 제공하고 Uvicorn으로 서버를 실행합�
 | 기본 2 도전 | 키워드 검색 기능 추가 | [결과물](challengeTasks/2.%20%ED%82%A4%EC%9B%8C%EB%93%9C%20%EA%B2%80%EC%83%89%20%EA%B8%B0%EB%8A%A5%20%EC%B6%94%EA%B0%80/) |
 | 기본 3 도전 | 검색 성능 정량 평가 | [결과물](challengeTasks/3.%20%EA%B2%80%EC%83%89%20%EC%84%B1%EB%8A%A5%20%EC%A0%95%EB%9F%89%20%ED%8F%89%EA%B0%80/) |
 
-기본 과업과 도전 과업은 수행 당시의 코드, 평가 결과 및 보고서를 보관합니다. 실험용 코드와 최신 서비스 구현 코드는 구분합니다.
+기본 과업과 도전 과업은 수행 당시의 코드, 평가 결과 및 보고서를 보관합니다. 실험용 코드와 서비스 구현 코드를 구분하여 관리합니다.
 
 ## 12. 테스트 결과 및 성능 평가
 
@@ -393,7 +403,7 @@ C2는 검색 토큰을 약 14.4% 줄였으나 준비 시간은 증가했습니�
 
 ### 12.5. 자동 평가 기능
 
-최신 노트북은 근거 지지율, 평균 지지 유사도, 답변 관련도, 인용 정밀도 및 인용 포함 비율 등의 평가를 지원합니다. 정답 문장이 주어진 경우 추가 비교 지표를 계산하며 배치 평가 결과는 CSV로 출력할 수 있습니다. 기본 근거 지지율은 임베딩 유사도 기준이므로 독립적인 사실 검증과 동일하지 않습니다.
+평가용 노트북은 근거 지지율, 평균 지지 유사도, 답변 관련도, 인용 정밀도 및 인용 포함 비율 등의 평가를 지원합니다. 정답 문장이 주어진 경우 추가 비교 지표를 계산하며 배치 평가 결과는 CSV로 출력할 수 있습니다. 기본 근거 지지율은 임베딩 유사도 기준이므로 독립적인 사실 검증과 동일하지 않습니다.
 
 ### 12.6. 서비스 및 응답 품질 테스트
 
@@ -406,7 +416,7 @@ C2는 검색 토큰을 약 14.4% 줄였으나 준비 시간은 증가했습니�
 | 문제 | 개선 내용 |
 | --- | --- |
 | SQ8 양자화 이후 유사도 고정 | IndexFlatIP로 전환, 원본 청크 임베딩 재생성 및 저장본 검증 |
-| Colab 종료 이후 데이터 유실 및 반복 처리 | Drive 누적 저장·복원, 기사 중복 검사 |
+| Colab 종료 이후 데이터 유실 및 반복 처리 | Drive 누적 저장·불러오기, 기사 중복 검사 |
 | GPU 메모리 부족 | AWQ 모델 활용, vLLM 메모리 비율 및 모델 길이 설정, 메모리 선점 제한 |
 | 다중 Agent 운영 복잡도 | 비교 실험 이후 단일 RAG를 기본 구조로 채택 |
 | 기능 간 코드 의존성 | 클래스 기반 추상화 및 파이프라인 책임 분리 |
@@ -429,10 +439,10 @@ IndexFlatIP는 원본 float32 벡터를 압축하지 않고 저장하여 전체 
 
 | 이름 | 역할 | 담당 내용 |
 | --- | --- | --- |
-| 손창일 | 팀장 | 기사 수집·전처리·정제, 프로젝트 관리 |
-| 마승민 | 팀원 | 임베딩·벡터 DB, UI/UX, 답변 평가 |
-| 이강혁 | 팀원 | 청킹 전략·구현, 코드 추상화, Google Drive 연동 |
-| 이상훈 | 팀원 | RAG 아키텍처, 답변 생성 및 근거 검증 |
+| 손창일 | 팀장 | 기사 수집·전처리·정제, 키워드 추출, 통합 일정 관리, 결과 정리·발표 |
+| 마승민 | 팀원 | BGE-M3·FAISS·저장 안정화, 서비스 UI/UX 전반, 답변 평가지표 작성, 파이프라인 구성 |
+| 이강혁 | 팀원 | 기사 청킹 전략·청킹 코드 구현, 추상화 메서드 작업, Github 연동, Google Drive 마운트작업 |
+| 이상훈 | 팀원 | RAG 아키텍처·답변 생성, no-RAG 비교·근거 검증.LLM모델선정 |
 
 ## References
 - [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3)
