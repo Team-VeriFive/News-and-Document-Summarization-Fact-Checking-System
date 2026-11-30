@@ -1,0 +1,123 @@
+{
+  "qid": "Q03",
+  "question": "미국 연준의 금리 인하 전망과 달러 환율 변동을 설명해줘",
+  "keywords": [
+    "미국",
+    "연준",
+    "금리",
+    "인하",
+    "전망",
+    "달러"
+  ],
+  "queries": [
+    "미국 연준",
+    "금리 인하",
+    "미국 금리"
+  ],
+  "new_articles": 3,
+  "reused_articles": 0,
+  "new_chunks": 7,
+  "failed": [],
+  "article_ids": [
+    "https://n.news.naver.com/article/052/0002436294",
+    "https://n.news.naver.com/article/123/0002394670",
+    "https://n.news.naver.com/article/437/0000520694"
+  ],
+  "top_k": 4,
+  "min_score": 0.2,
+  "results": [
+    {
+      "title": "증안펀드 카드 꺼낸 정부…증시 반등 열쇠는 美 연준 금리정책",
+      "url": "https://n.news.naver.com/article/123/0002394670",
+      "press": "조세일보",
+      "published_at": "2026-11-24 07:04:12",
+      "warnings": [],
+      "chunk_id": "https://n.news.naver.com/article/123/0002394670_chunk0002",
+      "article_id": "https://n.news.naver.com/article/123/0002394670",
+      "chunk_index": 2,
+      "text": " 과거 증안펀드 발표 이후 증시가 회복된 사례에서 공통적으로 미국의 통화완화 정책에 대한 기대가 작용했다는 분석이다.\n현재는 인공지능(AI) 산업의 지속 성장 가능성과 미국 금리 상승에 대한 우려가 증시에 부담으로 작용하고 있다. 특히 미국에서는 추가 금리 인상 가능성이 거론되고 있으며, 연준 내부에서도 금융 안정과 인플레이션에 대한 경계가 유지되고 있다.\n다만 최근 연준 인사들의 발언과 금융시장 움직임을 고려할 때 연말로 갈수록 긴축에 대한 우려가 점차 완화될 가능성도 제기된다. 김 연구원은 12월 연방공개시장위원회(FOMC)를 전후해 통화정책 기대가 변화할 경우 국내 증시 반등의 주요 동력으로 작용할 수 있다고 내다봤다.\n증안펀드 가동 준비가 투자심리를 안정시키는 계기가 될 수 있지만, 추세적인 반등을 위해서는 미국 금리 안정과 글로벌 위험자산 선호 회복이 뒷받침돼야 한다는 분석이다.",
+      "token_count": 229,
+      "embedding_token_count": 261,
+      "metadata": {
+        "title": "증안펀드 카드 꺼낸 정부…증시 반등 열쇠는 美 연준 금리정책",
+        "url": "https://n.news.naver.com/article/123/0002394670",
+        "press": "조세일보",
+        "published_at": "2026-11-24 07:04:12",
+        "warnings": []
+      },
+      "score": 0.5880654454231262,
+      "retrieval_group": "related",
+      "source_type": "related"
+    },
+    {
+      "title": "코스피 5,000선 회복할까...미국 물가·금통위 주목",
+      "url": "https://n.news.naver.com/article/052/0002436294",
+      "press": "YTN",
+      "published_at": "2026-11-22 09:19:06",
+      "warnings": [],
+      "chunk_id": "https://n.news.naver.com/article/052/0002436294_chunk0000",
+      "article_id": "https://n.news.naver.com/article/052/0002436294",
+      "chunk_index": 0,
+      "text": "[앵커]\n지난주 코스피가 4,900선 아래로 무너진 가운데, 이번 주에도 대내외 변수에 따른 변동성 장세가 이어질 전망입니다.\n미국 물가 지수 발표와 한국은행의 기준금리 인상 여부 등이 주요 분수령으로 꼽힙니다.\n차정윤 기자입니다.\n[기자]\n국내 증시는 7%대의 큰 폭의 하락세를 보였습니다.\n코스피는 4,900선 밑으로 주저앉으며 올해 1월 이후 10개월 만에 최저치로 밀려났고, 코스닥 역시 650선을 반납했습니다.\n하락의 주요 원인으로는 AI 산업을 둘러싼 투자 우려와 미국 기술주 약세가 꼽힙니다.\n엔비디아 실적 발표 이후 AI 투자 확대에 대한 기대가 다소 흔들린 데다, 글로벌 기술주 전반으로 차익 실현을 위한 매도세가 이어지면서 국내 반도체 대형주에도 하방 압력이 커진 겁니다.\n이번 주에는 변동성이 더 확대될 가능성이 있습니다.\n우선, 오는 25일 발표되는 미국 10월 개인소비지출, PCE 물가지수가 시장 예상보다 높게 나타날 경우 미국 연준의 금리 인하 기대가 후퇴하면서 국내 증시에도 부담이 될 수 있습니다.\n오는 26일에는 한국은행 금융통화위원회가 열립니다.\n올해 마지막인 이번 회의에서는 금리 인상을 재개할 것이라는 게 시장의 대체적인 관측인데, 실제 결정뿐 아니라 향후 통화정책 방향에 대한 메시지가 시장의 주요 관심사가 될 전망입니다.\n여기에 주말 사이 미국 뉴욕증시에서 기술주 중심의 매도세가 이어졌는데, 국내 증시 투자심리에 부정적인 영향을 미칠 것으로 보입니다.\n[박석현 / 우리은행 애널리스트 : 워낙 주말에 미국 반도체 주가들이 많이 떨어졌잖아요. 상당히 험난했기 때문에 일단 한 번 더 변동성 위험이 있을 가능성이 높아지고 있다고 봐야 할 것 같습니다.]\n다만, 이미 시장에 반영된 악재가 적지 않은 만큼 추가 하락은 제한적인 수준에 그치고, 변동성 장세 속에서도 점차 반등을 모색할 수 있다는 분석도 나옵니다.\nYTN 차정윤입니다.",
+      "token_count": 476,
+      "embedding_token_count": 500,
+      "metadata": {
+        "title": "코스피 5,000선 회복할까...미국 물가·금통위 주목",
+        "url": "https://n.news.naver.com/article/052/0002436294",
+        "press": "YTN",
+        "published_at": "2026-11-22 09:19:06",
+        "warnings": []
+      },
+      "score": 0.565542459487915,
+      "retrieval_group": "related",
+      "source_type": "related"
+    },
+    {
+      "title": "미 도매물가 4년 만 최대폭 상승…연준 금리 인하 부담 커질까",
+      "url": "https://n.news.naver.com/article/437/0000520694",
+      "press": "JTBC",
+      "published_at": "2026-11-14 00:06:08",
+      "warnings": [],
+      "chunk_id": "https://n.news.naver.com/article/437/0000520694_chunk0001",
+      "article_id": "https://n.news.naver.com/article/437/0000520694",
+      "chunk_index": 1,
+      "text": "\n이는 2022년 11월 7.4%를 기록한 이후 가장 높은 상승률입니다.\n다만 한 달 전과 비교한 상승률은 0.3%로, 시장 예상보다는 낮았습니다. 다우존스가 집계한 전문가 전망치는 0.4%였습니다.\n생산자물가는 기업이 상품이나 서비스를 생산·판매하는 단계에서 형성되는 가격으로 도매 물가라고도 불립니다.\n기업의 생산 비용이 오르면 시간이 지난 뒤 소비자가 구매하는 상품과 서비스 가격에도 반영될 수 있습니다. 이 때문에 생산자물가는 향후 소비자물가의 흐름을 가늠하는 주요 지표로 활용됩니다.\n생산자물가 상승이 소비자물가로 이어져 물가 상승 압력이 커진다면 미국 연방준비제도(Fed)의 금리 인하에도 부담으로 작용할 수 있습니다.\n연준은 물가 안정을 주요 목표로 삼고 있어 인플레이션이 높아지면 경우 금리 인하에 신중해질 수 있기 때문입니다.",
+      "token_count": 207,
+      "embedding_token_count": 237,
+      "metadata": {
+        "title": "미 도매물가 4년 만 최대폭 상승…연준 금리 인하 부담 커질까",
+        "url": "https://n.news.naver.com/article/437/0000520694",
+        "press": "JTBC",
+        "published_at": "2026-11-14 00:06:08",
+        "warnings": []
+      },
+      "score": 0.5508182048797607,
+      "retrieval_group": "related",
+      "source_type": "related"
+    },
+    {
+      "title": "코스피 5,000선 회복할까...미국 물가·금통위 주목",
+      "url": "https://n.news.naver.com/article/052/0002436294",
+      "press": "YTN",
+      "published_at": "2026-11-22 09:19:06",
+      "warnings": [],
+      "chunk_id": "https://n.news.naver.com/article/052/0002436294_chunk0001",
+      "article_id": "https://n.news.naver.com/article/052/0002436294",
+      "chunk_index": 1,
+      "text": "\nYTN 차정윤입니다.\n영상편집 : 이은경",
+      "token_count": 13,
+      "embedding_token_count": 37,
+      "metadata": {
+        "title": "코스피 5,000선 회복할까...미국 물가·금통위 주목",
+        "url": "https://n.news.naver.com/article/052/0002436294",
+        "press": "YTN",
+        "published_at": "2026-11-22 09:19:06",
+        "warnings": []
+      },
+      "score": 0.5202527046203613,
+      "retrieval_group": "related",
+      "source_type": "related"
+    }
+  ],
+  "elapsed_sec": 40.284
+}
