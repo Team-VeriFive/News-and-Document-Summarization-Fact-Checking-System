@@ -105,31 +105,45 @@ Colab에서 Python 파이프라인과 FastAPI 서버를 실행하며, ngrok을 �
 News-and-Document-Summarization-Fact-Checking-System/
 ├── README.md
 ├── notebooks/
-│   ├── code(for_service).ipynb          # 서비스 실행 및 최종 발표
-│   └── code(for_eval).ipynb             # 성능 평가 및 실험
+│   ├── code(for_service).ipynb                 # 서비스 코드
+│   └── code(for_eval).ipynb                    # 성능 평가 코드
 ├── docs/
-│   └── VeriFive_기본프로젝트_결과보고서.pptx
-├── basicTasks/
+│   └── VeriFive_기본프로젝트_결과보고서.pptx       # 결과 보고서
+├── basicTasks/                                 # 기본 과업
 │   ├── 1-1 문서 데이터 수집 및 전처리/
+│   │   └── ...
 │   ├── 1-2 문서 청킹 및 임베딩 구성/
+│   │   └── ...
 │   ├── 1-3 RAG 서비스 아키텍처 설계/
+│   │   └── ...
 │   ├── 2-1 벡터 검색 기능 구현/
+│   │   └── ...
 │   ├── 2-2 RAG 기반 답변 생성/
+│   │   └── ...
 │   ├── 2-3 챗봇 서비스 및 API 연동/
+│   │   └── ...
 │   ├── 3-1 챗봇 서비스 배포 및 테스트/
+│   │   └── ...
 │   ├── 3-2 RAG 검색 및 응답 품질 평가/
+│   │   └── ...
 │   └── 3-3 오류 분석 및 품질 개선/
-├── challengeTasks/
+│       └── ...
+├── challengeTasks/                             # 도전 과업
 │   ├── 1. 청킹 전략 비교/
+│   │   └── ...
 │   ├── 2. 키워드 검색 기능 추가/
+│   │   └── ...
 │   └── 3. 검색 성능 정량 평가/
+│       └── ...
+├── demo/                                       # 시연 영상
+│   └── 서비스_시연_영상.mp4
 └── data/
     ├── README.md
-    └── chunking_vectorDB/
+    └── chunking_vectorDB/                      # DB 데이터 (구글 드라이브)
         ├── article_vector.index
         ├── article_chunks.json
         ├── vector_config.json
-        └── db_snapshot_ids.json         # DB-only RAG 검색 대상 기사 ID
+        └── db_snapshot_ids.json
 ```
 
 | 경로 | 설명 |
@@ -138,9 +152,12 @@ News-and-Document-Summarization-Fact-Checking-System/
 | [docs/](docs/) | 기본 프로젝트 결과보고서 |
 | [basicTasks/](basicTasks/) | 기본 과업별 구현 코드·결과·보고서·시연 영상 |
 | [challengeTasks/](challengeTasks/) | 도전 과업의 비교 실험 및 평가 |
+| [demo/](demo/) | 시연 영상 |
 | [data/](data/) | 벡터 저장소 및 DB-only 비교용 스냅샷 정보 |
 
 [서비스용 노트북](notebooks/code%28for_service%29.ipynb)은 서비스 실행 및 최종 발표에 사용하며, [평가용 노트북](notebooks/code%28for_eval%29.ipynb)은 동일한 핵심 처리 구조를 기반으로 자동 평가 및 배치 평가 기능을 제공합니다.
+
+프로젝트 구조는 주요 파일 및 디렉터리를 중심으로 표시하였으며, 과업별 세부 파일은 생략하였습니다.
 
 ## 6. 실행 방법
 
@@ -208,9 +225,9 @@ News-and-Document-Summarization-Fact-Checking-System/
 
 ### 7.4. 실행 화면 및 시연
 
-[RAG 답변 생성 결과 화면](basicTasks/2-2%20RAG%20%EA%B8%B0%EB%B0%98%20%EB%8B%B5%EB%B3%80%20%EC%83%9D%EC%84%B1/2-2.png) · [서비스 실행 영상](basicTasks/2-3%20%EC%B1%97%EB%B4%87%20%EC%84%9C%EB%B9%84%EC%8A%A4%20%EB%B0%8F%20API%20%EC%97%B0%EB%8F%99/%EC%84%9C%EB%B9%84%EC%8A%A4%20%EC%8B%A4%ED%96%89%20%EC%98%81%EC%83%81.mp4)
-
 ![RAG 답변 생성 결과](basicTasks/2-2%20RAG%20%EA%B8%B0%EB%B0%98%20%EB%8B%B5%EB%B3%80%20%EC%83%9D%EC%84%B1/2-2.png)
+
+[시연 영상](demo/서비스_시연_영상.mp4) · [서비스 실행 영상](basicTasks/2-3%20%EC%B1%97%EB%B4%87%20%EC%84%9C%EB%B9%84%EC%8A%A4%20%EB%B0%8F%20API%20%EC%97%B0%EB%8F%99/%EC%84%9C%EB%B9%84%EC%8A%A4%20%EC%8B%A4%ED%96%89%20%EC%98%81%EC%83%81.mp4)
 
 ## 8. 핵심 구현
 
@@ -403,7 +420,7 @@ RAG는 핵심사실 재현율, 근거 지지율 및 반복 답변 일치에서 n
 
 질문별 검색 결과, RAG 응답 품질 실측 자료, 서비스 시연 및 오류 분석을 별도 결과물로 확인할 수 있습니다.
 
-[질문별 벡터 검색](basicTasks/2-1%20%EB%B2%A1%ED%84%B0%20%EA%B2%80%EC%83%89%20%EA%B8%B0%EB%8A%A5%20%EA%B5%AC%ED%98%84/) · [RAG 검색 및 응답 품질 평가](basicTasks/3-2%20RAG%20%EA%B2%80%EC%83%89%20%EB%B0%8F%20%EC%9D%91%EB%8B%B5%20%ED%92%88%EC%A7%88%20%ED%8F%89%EA%B0%80/) · [서비스 시연](basicTasks/2-3%20%EC%B1%97%EB%B4%87%20%EC%84%9C%EB%B9%84%EC%8A%A4%20%EB%B0%8F%20API%20%EC%97%B0%EB%8F%99/%EC%84%9C%EB%B9%84%EC%8A%A4%20%EC%8B%A4%ED%96%89%20%EC%98%81%EC%83%81.mp4) · [오류 분석 보고서](basicTasks/3-3%20%EC%98%A4%EB%A5%98%20%EB%B6%84%EC%84%9D%20%EB%B0%8F%20%ED%92%88%EC%A7%88%20%EA%B0%9C%EC%84%A0/%EC%98%A4%EB%A5%98%20%EC%9C%A0%ED%98%95%EB%B3%84%20%EB%B6%84%EC%84%9D%20%EB%B3%B4%EA%B3%A0%EC%84%9C.pdf)
+[질문별 벡터 검색](basicTasks/2-1%20%EB%B2%A1%ED%84%B0%20%EA%B2%80%EC%83%89%20%EA%B8%B0%EB%8A%A5%20%EA%B5%AC%ED%98%84/) · [RAG 검색 및 응답 품질 평가](basicTasks/3-2%20RAG%20%EA%B2%80%EC%83%89%20%EB%B0%8F%20%EC%9D%91%EB%8B%B5%20%ED%92%88%EC%A7%88%20%ED%8F%89%EA%B0%80/) · [오류 분석 보고서](basicTasks/3-3%20%EC%98%A4%EB%A5%98%20%EB%B6%84%EC%84%9D%20%EB%B0%8F%20%ED%92%88%EC%A7%88%20%EA%B0%9C%EC%84%A0/%EC%98%A4%EB%A5%98%20%EC%9C%A0%ED%98%95%EB%B3%84%20%EB%B6%84%EC%84%9D%20%EB%B3%B4%EA%B3%A0%EC%84%9C.pdf)
 
 ## 13. 문제 해결
 
