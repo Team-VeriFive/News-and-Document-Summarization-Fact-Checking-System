@@ -136,7 +136,7 @@ News-and-Document-Summarization-Fact-Checking-System/
 │   └── 3. 검색 성능 정량 평가/
 │       └── ...
 ├── demo/                                       # 시연 영상
-│   └── 서비스_시연_영상.mp4
+│   └── 시연_영상.mp4
 └── data/
     ├── README.md
     └── chunking_vectorDB/                      # DB 데이터 (구글 드라이브)
