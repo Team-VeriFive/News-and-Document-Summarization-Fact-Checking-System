@@ -1,0 +1,50 @@
+# 계정·비밀정보
+.env
+.env.*
+!.env.example
+.envrc
+*.pem
+*.p12
+*.pfx
+*.key
+*.secret
+credentials.json
+secrets.json
+service-account*.json
+application_default_credentials.json
+ngrok.yml
+ngrok.yaml
+.config/ngrok/
+.config/gcloud/
+.docker/config.json
+
+# Colab/Jupyter/Python 임시 파일
+.ipynb_checkpoints/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
+Thumbs.db
+
+# 모델/체크포인트 등 대용량 바이너리 (Google Drive에 저장)
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.gguf
+*.onnx
+*.h5
+*.hdf5
+*.bin
+
+# 임시 실행 결과
+outputs/tmp/
+outputs/temp/
+*.log
+
+# 대용량 데이터 로컬 복사본
+local_large_files/
