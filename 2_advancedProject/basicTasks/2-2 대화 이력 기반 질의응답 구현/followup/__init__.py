@@ -7,7 +7,9 @@ from .service_integration import (
     ConversationRuntime,
     ServiceAnswer,
     rag_generator_llm,
+    validate_session_id,
 )
+from .conversation_job import ConversationJobRunner, resolve_session_id
 
 __all__ = [
     "ConversationMemory",
@@ -19,4 +21,7 @@ __all__ = [
     "ConversationRuntime",
     "ServiceAnswer",
     "rag_generator_llm",
+    "validate_session_id",
+    "ConversationJobRunner",
+    "resolve_session_id",
 ]

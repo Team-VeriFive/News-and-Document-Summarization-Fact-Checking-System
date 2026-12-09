@@ -1,0 +1,210 @@
+"""서비스 노트북을 파일로 덮어쓰지 않고 2-2 실행본으로 변환한다.
+
+Colab 실행기가 원본 ipynb를 읽은 뒤 메모리에서만 서비스 셀을 교체한다.
+저장소의 원본 노트북과 팀원의 로컬 사본은 수정하지 않는다.
+"""
+
+from __future__ import annotations
+
+import copy
+from typing import Any
+
+
+SERVICE_CELL_MARKER = "# cell 23. UI 구현부"
+INTEGRATION_MARKER = "# VERIFIVE_2_2_RUNTIME_INTEGRATION"
+
+
+def _replace_once(source: str, old: str, new: str, label: str) -> str:
+    count = source.count(old)
+    if count != 1:
+        raise ValueError(f"{label} 연결 위치가 {count}건입니다. 최신 서비스 노트북인지 확인하세요.")
+    return source.replace(old, new, 1)
+
+
+def integrate_service_cell(source: str) -> str:
+    """최신 서비스 셀에 세션·실제 UI·작업 실행기를 연결한 코드를 반환한다."""
+    if INTEGRATION_MARKER in source:
+        compile(source, "<verifive-service-cell>", "exec")
+        return source
+    if SERVICE_CELL_MARKER not in source:
+        raise ValueError("서비스 UI 셀이 아닙니다")
+
+    source = _replace_once(
+        source,
+        '''class AskInput(BaseModel):
+    question: str
+    compare: bool = False      # True면 근거 없는 일반 LLM 답변도 함께 생성
+    compare_db: bool = False   # 최신 수집 없이 DB 기사만으로 답한 RAG도 생성
+''',
+        '''class AskInput(BaseModel):
+    question: str
+    compare: bool = False      # True면 근거 없는 일반 LLM 답변도 함께 생성
+    compare_db: bool = False   # 최신 수집 없이 DB 기사만으로 답한 RAG도 생성
+    session_id: str = ""       # 브라우저가 유지하는 대화 세션 ID
+
+
+class ConversationResetInput(BaseModel):
+    session_id: str = ""
+''',
+        "AskInput",
+    )
+
+    source = _replace_once(
+        source,
+        '''        job_id, text, compare = task
+        try:
+            _run_job(job_id, text, compare)
+''',
+        '''        job_id, text, compare, session_id = task
+        try:
+            _run_job(job_id, text, compare, session_id)
+''',
+        "작업 큐",
+    )
+
+    integration = '''
+# ──────────────── 2-2 대화 이력·공통 웹 UI 통합 ────────────────
+# VERIFIVE_2_2_RUNTIME_INTEGRATION
+# 원본 ipynb는 바꾸지 않고 Colab 실행 시 이 코드가 메모리에서만 추가됩니다.
+import os
+import subprocess
+import sys
+from pathlib import Path
+from fastapi.responses import FileResponse
+
+VERIFIVE_REPO_URL = os.environ.get(
+    "VERIFIVE_REPO_URL",
+    "https://github.com/Team-VeriFive/News-and-Document-Summarization-Fact-Checking-System.git",
+)
+VERIFIVE_REF = os.environ.get("VERIFIVE_REF", "main")
+VERIFIVE_REPO_ROOT = Path(os.environ.get(
+    "VERIFIVE_REPO_ROOT", "/content/verifive-2-2"
+))
+if not (VERIFIVE_REPO_ROOT / ".git").is_dir():
+    subprocess.run([
+        "git", "clone", "--depth", "1", "--branch", VERIFIVE_REF,
+        VERIFIVE_REPO_URL, str(VERIFIVE_REPO_ROOT),
+    ], check=True)
+
+FOLLOWUP_ROOT = Path(os.environ.get(
+    "VERIFIVE_FOLLOWUP_DIR",
+    str(VERIFIVE_REPO_ROOT
+        / "2_advancedProject/basicTasks/2-2 대화 이력 기반 질의응답 구현"),
+))
+WEB_ROOT = VERIFIVE_REPO_ROOT / "verifive-web"
+for required in (
+    FOLLOWUP_ROOT / "followup" / "__init__.py",
+    WEB_ROOT / "index.html",
+    WEB_ROOT / "conversation_session.js",
+):
+    if not required.is_file():
+        raise FileNotFoundError(f"2-2 통합 파일이 없습니다: {required}")
+if str(FOLLOWUP_ROOT) not in sys.path:
+    sys.path.insert(0, str(FOLLOWUP_ROOT))
+
+from followup import (
+    ConversationJobRunner,
+    ConversationRuntime,
+    rag_generator_llm,
+    resolve_session_id,
+    validate_session_id,
+)
+
+# 셀을 다시 실행할 때도 프로세스가 살아 있다면 기존 대화를 유지합니다.
+conversation_runtime = globals().get("conversation_runtime") or ConversationRuntime()
+
+def _rewrite_with_existing_model(prompt):
+    # 첫 후속 질문 전까지 기존 Qwen 모델 적재를 새로 유발하지 않습니다.
+    return rag_generator_llm(_get_generator())(prompt)
+
+conversation_job_runner = ConversationJobRunner.from_namespace(
+    globals(),
+    runtime=conversation_runtime,
+    rewrite_llm=_rewrite_with_existing_model,
+)
+
+def _run_job(job_id, text, compare, session_id):
+    return conversation_job_runner.run(job_id, text, compare, session_id)
+
+# Docker 없이 Colab FastAPI가 검증된 새 UI를 직접 제공합니다.
+HTML = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+
+'''
+    source = _replace_once(
+        source,
+        "# ──────────────── FastAPI ────────────────\napp = FastAPI()\n",
+        integration + "# ──────────────── FastAPI ────────────────\napp = FastAPI()\n",
+        "2-2 실행기",
+    )
+
+    source = _replace_once(
+        source,
+        '''    job_id = uuid.uuid4().hex[:12]
+    jobs[job_id] = {"status": "queued", "percent": 0, "stage": "대기 중", "error": None,
+                    "result": None, "compare_db": body.compare_db}   # DB 전용 비교 여부를 작업에 기록
+    _job_queue.put((job_id, question, body.compare))
+    return {"job_id": job_id}
+''',
+        '''    job_id = uuid.uuid4().hex[:12]
+    try:
+        session_id = resolve_session_id(body.session_id, job_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    jobs[job_id] = {"status": "queued", "percent": 0, "stage": "대기 중", "error": None,
+                    "result": None, "compare_db": body.compare_db}   # DB 전용 비교 여부를 작업에 기록
+    _job_queue.put((job_id, question, body.compare, session_id))
+    return {"job_id": job_id}
+''',
+        "질문 API",
+    )
+
+    routes = '''@app.post("/api/conversation/reset")
+def conversation_reset(body: ConversationResetInput):
+    try:
+        session_id = validate_session_id(body.session_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    conversation_runtime.reset(session_id)
+    return {"ok": True}
+
+
+@app.get("/conversation_session.js")
+def conversation_session_script():
+    return FileResponse(
+        WEB_ROOT / "conversation_session.js",
+        media_type="text/javascript",
+    )
+
+
+@app.get("/healthz")
+def healthz():
+    return {"ok": True}
+
+
+'''
+    source = _replace_once(
+        source,
+        '@app.post("/api/db/freeze")\n',
+        routes + '@app.post("/api/db/freeze")\n',
+        "대화 초기화·정적 스크립트 API",
+    )
+    compile(source, "<verifive-service-cell>", "exec")
+    return source
+
+
+def integrate_service_notebook(notebook: dict[str, Any]) -> dict[str, Any]:
+    """원본 dict와 파일을 보존한 채 서비스 셀 하나만 통합한 사본을 반환한다."""
+    integrated = copy.deepcopy(notebook)
+    matches = [
+        cell for cell in integrated.get("cells", [])
+        if cell.get("cell_type") == "code"
+        and SERVICE_CELL_MARKER in "".join(cell.get("source", []))
+    ]
+    if len(matches) != 1:
+        raise ValueError(f"서비스 UI 셀이 {len(matches)}건입니다")
+    cell = matches[0]
+    source = integrate_service_cell("".join(cell.get("source", [])))
+    cell["source"] = source.splitlines(keepends=True)
+    cell["outputs"] = []
+    cell["execution_count"] = None
+    return integrated
