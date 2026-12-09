@@ -37,7 +37,14 @@ server {
     location = /index.html {
         try_files $uri =404;
     }
+    location = /conversation_session.js {
+        try_files $uri =404;
+    }
     location = /api/ask {
+        if ($request_method != POST) { return 405; }
+        proxy_pass https://$colab_host$request_uri;
+    }
+    location = /api/conversation/reset {
         if ($request_method != POST) { return 405; }
         proxy_pass https://$colab_host$request_uri;
     }

@@ -60,7 +60,7 @@ class NotebookIntegrationTest(unittest.TestCase):
         )
         compile(code, "<colab-bootstrap>", "exec")
         self.assertIn("run_service_notebook(ROOT)", code)
-        self.assertIn("feature/followup-service-ui", code)
+        self.assertIn("feature/followup-service-ui-clean", code)
         self.assertNotIn("DB_SERVICE_PASSWORD =", code)
         self.assertNotIn("NGROK_TOKEN =", code)
 
