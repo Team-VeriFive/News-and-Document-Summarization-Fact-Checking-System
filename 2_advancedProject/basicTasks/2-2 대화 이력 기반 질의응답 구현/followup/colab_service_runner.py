@@ -19,7 +19,7 @@ def run_service_notebook(repo_root: str | Path, ipython: Any = None) -> None:
     """원본 파일을 저장하지 않고 각 코드 셀을 현재 Colab 커널에서 실행한다.
 
     서비스 셀은 평소처럼 실행 중인 상태로 유지된다. 사용자가 중지하면 그 셀에서
-    정리한 뒤 실행을 끝낼 수 있도록 아래의 임시 ngrok 설정 셀은 실행하지 않는다.
+    정리한 뒤 실행을 끝내뮼로 아래의 임시 ngrok 설정 셀은 실행하지 않는다.
     """
     root = Path(repo_root).resolve()
     notebook_path = root / NOTEBOOK_RELATIVE_PATH
