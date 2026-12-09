@@ -58,7 +58,7 @@ class RewriteResult:
 
 
 def _extract_json(text: str) -> dict:
-    """LLM 응답에서 JSON 객첼만 뽑는다. ```json 펜스를 허용한다."""
+    """LLM 응답에서 JSON 객체만 뽑는다. ```json 펜스를 허용한다."""
     match = re.search(r"\{.*\}", text, flags=re.DOTALL)
     if not match:
         raise ValueError("응답에서 JSON 객체를 찾지 못했습니다")
