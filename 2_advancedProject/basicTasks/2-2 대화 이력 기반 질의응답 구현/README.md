@@ -16,13 +16,16 @@ Colab 셀에 있던 2-2 기능을 VSCode에서 수정·테스트할 수 있는 P
 | --- | --- |
 | `followup/conversation_memory.py` | 세션별 최근 5턴 이력, 검색 문서 ID 보관 |
 | `followup/query_rewriter.py` | 재작성 프롬프트, JSON 파싱, 검증·폼백 |
-| `followup/service_integration.py` | 기존 `_answer_question()`과 세션 메모리를 잇는 서비스 어댑터 |
+| `followup/service_integration.py` | 세션 메모리와 기존 답변 함수를 잇는 서비스 어댑터 |
+| `followup/conversation_job.py` | 기존 `_run_job`을 대체할 모듈형 작업 실행기, DB·실시간 답변의 질의 통일, 되묻기 응답 |
 | `followup/evaluation.py` | 3B·14B가 공통으로 쓰는 M01~M05 평가 문항과 저장 로직 |
 | `followup/vllm_backend.py` | Qwen2.5-14B-Instruct-AWQ + vLLM L4 백엔드 |
 | `followup/cli.py` | 실제 모델 평가 실행 및 문항별·평균 지연 시간 출력 |
 | `ui/conversation_session.js` | 브라우저의 `session_id` 생성·재사용·재발급 |
 | `tests/test_followup.py` | 핵심 로직 단위 테스트 |
-| `tests/test_service_integration.py` | 서비스 연결, 세션 격리, 실패 미저장 테스트 |
+| `tests/test_service_integration.py` | 서비스 연결, 세션 격리, 모델 실패 폼백 테스트 |
+| `tests/test_conversation_job.py` | 모듈형 작업 실행기의 후속 질문·DB 비교·되묻기 테스트 |
+| `tests/test_web_integration.py` | 실제 웹 UI·Nginx·세션 스크립트 연결 테스트 |
 | `tests/test_conversation_session.js` | 브라우저 세션 유지·저장소 차단 대응 테스트 |
 
 ## VSCode에서 테스트
@@ -39,87 +42,162 @@ Python 단위 테스트는 가짜 LLM을 사용하므로 GPU, 모델 다운로�
 
 ## 팀 서비스에 연결
 
-전체 대화형 UI를 다시 만들 필요는 없습니다. 기존 결과 모달을 유지하면서 브라우저가 같은 `session_id`를 볼내고, 서버가 그 값을 대화 이력 저장소에 전달하면 됩니다.
+대상은 최신 `2_advancedProject/notebooks/진짜_최종_제출(서비스배포용).ipynb`입니다. 회의에서 정한 대로 **통째 ipynb 변경은 커밋하지 않고**, `followup/*.py`에 로직을 둔 채 통합 담당자가 아래 최소 연결 코드만 메인 노트북에 넣습니다.
+
+> 현재 저장소의 메인 노트북에는 아래 코드가 아직 들어가 있지 않습니다. 따라서 `main` 노트북만 실행하면 후속 질문 재작성과 새 대화 초기화 API는 아직 동작하지 않습니다.
 
 ```text
 브라우저 localStorage의 session_id
   → /api/ask 요청의 session_id
-  → jobs / queue / _run_job / _worker까지 동일하게 전달
-  → ConversationRuntime.ask()
+  → queue / _worker / _run_job까지 동일하게 전달
+  → ConversationJobRunner.run()
   → 후속 질문 재작성 → 기존 _answer_question()
   → 원문 질문·독립형 질문·답변·근거 기사 ID 저장
 ```
 
-### 1. 서버 어댑터
+### 1. 요청 모델과 작업 큐
 
-`ConversationRuntime`은 서비스 수명 동안 유지되는 서버 전역 객체로 한 번만 만듭니다. `answer_fn`은 요청마다 `job_id`와 `compare`를 닫아두는 클로저로 만듭니다.
+서비스 셀 위쪽의 `AskInput`에 세션 필드를 추가하고, 초기화 요청 모델을 정의합니다.
 
 ```python
+class AskInput(BaseModel):
+    question: str
+    compare: bool = False
+    compare_db: bool = False
+    session_id: str = ""
+
+
+class ConversationResetInput(BaseModel):
+    session_id: str = ""
+```
+
+`_worker`의 큐 항목은 3개에서 4개로 바꿉니다. 중간에서 새 세션을 만들면 대화가 끊깁니다.
+
+```python
+job_id, text, compare, session_id = task
+_run_job(job_id, text, compare, session_id)
+```
+
+### 2. 모듈형 작업 실행기 연결
+
+`_to_ui_payload()` 정의가 끝난 뒤, FastAPI 앱을 만들기 전에 아래를 넣습니다. 이 위치여야 `_answer_question`, `_answer_db_only`, `_to_ui_payload`, `_judge_claim`이 모두 준비된 상태입니다. 기존 `_run_job` 아래를 지우지 않고 마지막 정의만 바꾸는 최소 연결 방식입니다.
+
+```python
+import os
+import subprocess
+import sys
+from pathlib import Path
+from fastapi.responses import FileResponse
+
+# 최신 서비스 노트북은 Drive를 마운트하지 않으므로 GitHub에서 모듈을 가져옵니다.
+# PR 병합 전 검증은 저장소 URL과 브랜치를 해당 PR의 값으로 바꿉니다.
+VERIFIVE_REPO_URL = os.environ.get(
+    "VERIFIVE_REPO_URL",
+    "https://github.com/Team-VeriFive/News-and-Document-Summarization-Fact-Checking-System.git",
+)
+VERIFIVE_REF = os.environ.get("VERIFIVE_REF", "main")
+VERIFIVE_REPO_ROOT = Path("/content/verifive-followup-repo")
+if not (VERIFIVE_REPO_ROOT / ".git").is_dir():
+    subprocess.run([
+        "git", "clone", "--depth", "1", "--branch", VERIFIVE_REF,
+        VERIFIVE_REPO_URL, str(VERIFIVE_REPO_ROOT),
+    ], check=True)
+
+FOLLOWUP_ROOT = Path(os.environ.get(
+    "VERIFIVE_FOLLOWUP_DIR",
+    str(VERIFIVE_REPO_ROOT
+        / "2_advancedProject/basicTasks/2-2 대화 이력 기반 질의응답 구현"),
+))
+if not FOLLOWUP_ROOT.is_dir():
+    raise FileNotFoundError(f"대화 이력 모듈 경로를 찾을 수 없습니다: {FOLLOWUP_ROOT}")
+if str(FOLLOWUP_ROOT) not in sys.path:
+    sys.path.insert(0, str(FOLLOWUP_ROOT))
+
 from followup import (
+    ConversationJobRunner,
     ConversationRuntime,
-    ServiceAnswer,
     rag_generator_llm,
+    resolve_session_id,
+    validate_session_id,
 )
 
-runtime = ConversationRuntime()
-rewrite_llm = rag_generator_llm(_get_generator())
+# 셀을 다시 실행하면 기존 대화는 유지합니다.
+conversation_runtime = globals().get("conversation_runtime") or ConversationRuntime()
 
-# 기존 요청 처리 안에서 job_id, text, compare, session_id를 받은 뒤:
-def answer_fn(search_query):
-    rag, retrieved, plain, info = _answer_question(
-        job_id, search_query, compare
-    )
-    return ServiceAnswer(
-        answer=rag.get("answer", ""),
-        retrieved_doc_ids=info.get("article_ids", []),
-        payload=(rag, retrieved, plain, info),
-    )
+def _rewrite_with_existing_model(prompt):
+    # 첫 후속 질문이 올 때까지 Qwen 모델 적재를 늦춥니다.
+    return rag_generator_llm(_get_generator())(prompt)
 
-outcome = runtime.ask(
-    session_id=session_id,
-    question=text,
-    answer_fn=answer_fn,
-    llm_fn=rewrite_llm,
+conversation_job_runner = ConversationJobRunner.from_namespace(
+    globals(),
+    runtime=conversation_runtime,
+    rewrite_llm=_rewrite_with_existing_model,
 )
 
-if outcome.needs_clarification:
-    # 검색·RAG를 실행하지 않고 되묻기 문장을 응답합니다.
-    clarification = outcome.clarification_question
-else:
-    # 정상 처리 시 기존 응답 생성에 쓰던 값을 그대로 복원합니다.
-    rag, retrieved, plain, info = outcome.payload
+def _run_job(job_id, text, compare, session_id):
+    return conversation_job_runner.run(job_id, text, compare, session_id)
 ```
 
-UI 응답에는 필요에 따라 `original_question`, `search_query`, `is_followup`을 추가할 수 있습니다. 기존 검색·RAG 코드와 결과 형식은 바꾸지 않습니다.
+`ConversationJobRunner`가 DB 전용 비교와 실시간 수집에 같은 독립형 질의를 넣고, 되묻기일 때는 검색·RAG·사실 판정을 모두 생략하고, 정상 답변만 세션에 저장합니다.
 
-### 2. 요청과 작업 큐
+### 3. FastAPI 진입점과 초기화 API
 
-원본 노트북의 `AskInput`에는 현재 `question`, `compare`, `compare_db`만 있으므로 `session_id: str`을 추가해야 합니다. `_run_job`, `_worker`의 큐 항목도 기존 `(job_id, text, compare)`에서 `session_id`를 포함하도록 함께 바뀌어야 하며, 중간에서 새 값을 만들면 대화가 이어지지 않습니다.
+기존 `ask()`에서 `job_id`를 만든 직후에 세션을 확정하고, 큐에도 같이 넣습니다. 세션이 없는 구버전 클라이언트는 작업별 독립 세션을 사용하므로 기존 동작이 유지됩니다.
 
-### 3. 브라우저
+```python
+job_id = uuid.uuid4().hex[:12]
+try:
+    session_id = resolve_session_id(body.session_id, job_id)
+except ValueError as exc:
+    raise HTTPException(status_code=400, detail=str(exc))
 
-`ui/conversation_session.js`를 기존 페이지에서 읽은 뒤 `/api/ask` 요청 본문에 한 항목을 추가합니다.
-
-```html
-<script src="./conversation_session.js"></script>
-<script>
-  const requestBody = {
-    question,
-    compare,
-    compare_db: compareDb,
-    session_id: window.VeriFiveConversation.getSessionId(),
-  };
-</script>
+jobs[job_id] = {
+    "status": "queued", "percent": 0, "stage": "대기 중", "error": None,
+    "result": None, "compare_db": body.compare_db,
+}
+_job_queue.put((job_id, question, body.compare, session_id))
+return {"job_id": job_id}
 ```
 
-같은 브라우저는 저장된 세션을 재사용하고, 새 대화를 시작할 때만 `resetSessionId()`를 호출합니다. localStorage가 차단된 환경에서는 페이지가 열린 동안만 유지되는 임시 세션을 사용합니다.
+`ask_status()` 뒤에 초기화 API를 추가합니다.
 
-### 4. 아직 남은 작업
+```python
+@app.post("/api/conversation/reset")
+def conversation_reset(body: ConversationResetInput):
+    try:
+        session_id = validate_session_id(body.session_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    conversation_runtime.reset(session_id)
+    return {"ok": True}
 
-- 위 코드는 실제 서비스 호출 계약에 맞춘 연결 어댑터이며, 원본 노트북과 `verifive-web/index.html` 자체는 수정하지 않았습니다.
-- `runtime.reset(session_id)`는 제공하지만 HTTP 세션 초기화 API와 UI 버튼은 아직 구현하지 않았습니다.
+
+@app.get("/conversation_session.js")
+def conversation_session_script():
+    return FileResponse(
+        FOLLOWUP_ROOT / "ui" / "conversation_session.js",
+        media_type="text/javascript",
+    )
+```
+
+### 4. 브라우저와 정적 웹
+
+`verifive-web/index.html`에는 이미 다음 연결이 들어가 있습니다.
+
+- `/api/ask` 요청 본문에 `window.VeriFiveConversation.getSessionId()` 전달
+- 후속 질문의 독립형 검색 질의와 대화 턴 수 표시
+- 되묻기 전용 결과 표시 및 질문 입력 유지
+- `＋ 새 대화` 버튼으로 서버 이력 초기화 후 새 세션 발급
+- 질문 제출 후 입력창 초기화
+
+`Dockerfile`과 `default.conf.template`도 `/conversation_session.js` 제공과 `/api/conversation/reset` 전달을 포함합니다. 노트북 내장 UI를 직접 배포한다면 같은 HTML과 스크립트를 사용해야 하며, 정적 웹만 바꾸고 위 서버 연결을 빼면 후속 질문 기능은 완성되지 않습니다.
+
+### 5. 아직 남은 작업
+
+- 통합 담당자가 위 최소 연결 코드를 최신 메인 노트북에 넣고 전체 셀을 실행해야 합니다.
 - 현재 메모리는 서버 프로세스 안에 저장되므로 여러 워커·서버 재시작 환경에서는 공용 저장소가 필요합니다.
-- 실제 L4 14B 모델 적재와 최종 노트북 결합·배포 테스트는 별도로 진행해야 합니다.
+- Docker 빌드와 실제 Colab/ngrok/Cloud Run 연동은 별도 검증이 필요합니다.
+- 실제 L4 14B 전체 서비스 검증 전까지는 단위 테스트와 브라우저 모의 API 검증으로만 완료 범위를 한정해야 합니다.
 
 ### 저수준 사용법
 
