@@ -2,6 +2,12 @@
 
 from .conversation_memory import ConversationMemory, SessionStore, Turn
 from .query_rewriter import RewriteResult, rewrite
+from .service_integration import (
+    ConversationOutcome,
+    ConversationRuntime,
+    ServiceAnswer,
+    rag_generator_llm,
+)
 
 __all__ = [
     "ConversationMemory",
@@ -9,4 +15,8 @@ __all__ = [
     "Turn",
     "RewriteResult",
     "rewrite",
+    "ConversationOutcome",
+    "ConversationRuntime",
+    "ServiceAnswer",
+    "rag_generator_llm",
 ]
