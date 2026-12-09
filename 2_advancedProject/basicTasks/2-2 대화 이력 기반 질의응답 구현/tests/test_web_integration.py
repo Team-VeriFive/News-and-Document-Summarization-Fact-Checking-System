@@ -1,0 +1,40 @@
+import unittest
+from pathlib import Path
+
+
+TASK_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = TASK_ROOT.parents[2]
+WEB_ROOT = REPO_ROOT / "verifive-web"
+
+
+class StaticWebIntegrationTest(unittest.TestCase):
+    def test_web_server_exposes_session_script_and_reset_api(self):
+        dockerfile = (WEB_ROOT / "Dockerfile").read_text(encoding="utf-8")
+        nginx = (WEB_ROOT / "default.conf.template").read_text(encoding="utf-8")
+        self.assertIn("COPY conversation_session.js", dockerfile)
+        self.assertIn("location = /conversation_session.js", nginx)
+        self.assertIn("location = /api/conversation/reset", nginx)
+        self.assertEqual(
+            (TASK_ROOT / "ui" / "conversation_session.js").read_bytes(),
+            (WEB_ROOT / "conversation_session.js").read_bytes(),
+        )
+
+    def test_ui_uses_session_clarification_and_new_conversation_controls(self):
+        html = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<script src="/conversation_session.js"></script>', html)
+        self.assertIn("window.VeriFiveConversation.getSessionId()", html)
+        self.assertIn("'/api/conversation/reset'", html)
+        self.assertIn("id=\"newConversationBtn\"", html)
+        self.assertIn("id=\"conversationNote\"", html)
+        self.assertIn("data.needs_clarification", html)
+
+    def test_notebook_bootstrap_uses_github_instead_of_drive(self):
+        readme = (TASK_ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("VERIFIVE_REPO_URL", readme)
+        self.assertIn('"git", "clone", "--depth", "1"', readme)
+        self.assertIn('VERIFIVE_REF = os.environ.get("VERIFIVE_REF", "main")', readme)
+        self.assertNotIn('"/content/drive/MyDrive/TechUp/', readme)
+
+
+if __name__ == "__main__":
+    unittest.main()
