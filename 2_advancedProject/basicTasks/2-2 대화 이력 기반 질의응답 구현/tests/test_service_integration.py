@@ -121,6 +121,25 @@ class ServiceIntegrationTest(unittest.TestCase):
         self.assertEqual(json.loads(raw)["standalone_question"], "반차 사용 신청 기한은 어떻게 되나요?")
         self.assertEqual(generator.messages, [{"role": "user", "content": "프롬프트"}])
 
+    def test_rewrite_model_failure_falls_back_without_stopping_service(self):
+        runtime = ConversationRuntime()
+        runtime.ask("session-a", "반차 규정 알려줘", lambda query: ServiceAnswer("반차 규정입니다."))
+        seen = []
+
+        def fail_llm(prompt):
+            raise RuntimeError("모델 호출 실패")
+
+        result = runtime.ask(
+            "session-a",
+            "신청 기한은?",
+            lambda query: ServiceAnswer("3일 전입니다.") if not seen.append(query) else None,
+            llm_fn=fail_llm,
+        )
+
+        self.assertTrue(result.used_fallback)
+        self.assertEqual(seen, ["신청 기한은?"])
+        self.assertEqual(result.answer, "3일 전입니다.")
+
 
 if __name__ == "__main__":
     unittest.main()
