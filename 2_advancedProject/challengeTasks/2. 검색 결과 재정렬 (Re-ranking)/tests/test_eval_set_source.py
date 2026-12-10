@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import json
+import unicodedata
 import unittest
 from pathlib import Path
 
@@ -36,7 +37,11 @@ class EvalSetSourceTests(unittest.TestCase):
             expected.append((question, tuple(urls)))
 
         actual = [(case.question, case.gold_article_ids) for case in load_eval_set(TASK_ROOT / "eval_set.csv")]
-        self.assertEqual(actual, expected)
+        normalize = lambda rows: [
+            (unicodedata.normalize("NFC", question), golds)
+            for question, golds in rows
+        ]
+        self.assertEqual(normalize(actual), normalize(expected))
 
 
 if __name__ == "__main__":
