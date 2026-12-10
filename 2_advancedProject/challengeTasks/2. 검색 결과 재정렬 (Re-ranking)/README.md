@@ -34,7 +34,7 @@
 
 Q07의 첫 정답 기사가 2위에서 1위로 올랐고 나머지 15문항의 첫 정답 순위는 유지됐습니다. 모든 정답 URL이 평가 시점 DB에 존재했습니다. 기존 검색 평균은 5,680.5 ms, 재정렬 평균은 7,738.2 ms이며 모델 최초 적재 시간은 이 평균에 포함하지 않습니다. 실행 모델은 `BAAI/bge-reranker-v2-m3`, 장치는 `cuda:0`입니다. 이 실행에서는 모델 commit revision을 확인하지 못해 결과에 `unresolved`로 기록했습니다.
 
-실제 결과는 `results/colab_t4_261210/`에 보관했습니다. 요약은 `reranking_summary.md`, 문항별 수치는 `reranking_detail.csv`, 전체 순위는 `reranking_rankings.jsonl`, 원본 ZIP은 `verifive_reranking_results.zip`입니다.
+PR의 `results/colab_t4_261210/`에는 요약(`reranking_summary.md`), 전체 지표(`reranking_metrics.csv`), 문항별 수치(`reranking_detail.csv`)를 보관했습니다. 전체 순위(`reranking_rankings.jsonl`)와 원본 ZIP(`verifive_reranking_results.zip`)은 로컬 실행 산출물로 별도 보관했으며 PR에는 포함하지 않았습니다.
 
 ## Colab에서 실제 평가
 
