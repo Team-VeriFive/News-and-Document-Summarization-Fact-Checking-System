@@ -23,6 +23,9 @@ COLAB_SECRET_NAMES = (
     "NAVER_CLIENT_SECRET",
     "NGROK_TOKEN",
 )
+COLAB_SECRET_ALIASES = {
+    "NGROK_TOKEN": ("NGROK_TOKEN", "ngrok"),
+}
 
 
 def _preload_colab_secrets():
@@ -32,7 +35,16 @@ def _preload_colab_secrets():
     except ImportError:
         return None, None
 
-    values = {name: userdata.get(name) for name in COLAB_SECRET_NAMES}
+    values = {}
+    for name in COLAB_SECRET_NAMES:
+        aliases = COLAB_SECRET_ALIASES.get(name, (name,))
+        for index, alias in enumerate(aliases):
+            try:
+                values[name] = userdata.get(alias)
+                break
+            except Exception as exc:
+                if type(exc).__name__ != "SecretNotFoundError" or index == len(aliases) - 1:
+                    raise
     original_get = userdata.get
 
     def cached_get(key):
