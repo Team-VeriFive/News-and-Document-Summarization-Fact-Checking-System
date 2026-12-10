@@ -113,8 +113,9 @@
             }
             textarea { min-height: 125px; resize: vertical; }
 
-            .under { display: flex; justify-content: flex-end; align-items: center; margin: 7px 0 20px }
+            .under { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 7px 0 20px }
             .under span { color: var(--muted); font-size: 11px }
+            #conversationStatus { margin-right: auto }
 
             .submit-row { display: flex; justify-content: space-between; align-items: center; margin-top: 10px }
             .check { display: flex; gap: 8px; align-items: center }
@@ -218,6 +219,7 @@
                     <small>근거 기반 뉴스 챗봇</small>
                 </div>
             </div>
+            <button type="button" id="newConversationBtn">＋ 새 대화</button>
         </header>
 
         <div class="shell">
@@ -241,6 +243,7 @@
                         <textarea id="question" maxlength="2000" placeholder="예) 컨닝 전문 조직이 있어?" required></textarea>
 
                         <div class="under">
+                            <span id="conversationStatus">새 대화 · 이전 답변을 바탕으로 후속 질문을 할 수 있습니다.</span>
                             <span id="charCount">0 / 2,000</span>
                         </div>
 
@@ -280,7 +283,7 @@
         <!-- 결과 전용 모달 팝업창 -->
         <dialog id="resultDialog">
             <div class="dlg-head">
-                <h2>분석 결과 및 출처</h2>
+                <h2 id="resultTitle">분석 결과 및 출처</h2>
                 <button type="button" id="closeDialogBtn">닫기 ✕</button>
             </div>
 
@@ -296,9 +299,10 @@
             <div id="errorState" class="state-box err" hidden></div>
 
             <div id="result" hidden>
+                <div id="conversationNote" class="notice info" hidden></div>
                 <div id="kwNote" class="notice info" hidden></div>
 
-                <div class="metrics">
+                <div id="metrics" class="metrics">
                     <div class="metric"><span>인용된 출처</span><strong id="metricSourceCount">0</strong></div>
                     <div class="metric"><span>참조된 구절</span><strong id="metricChunkCount">0개</strong></div>
                     <div class="metric"><span>인용 검사</span><strong id="citeState">-</strong></div>
@@ -314,7 +318,7 @@
                     </div>
                 </div>
 
-                <h3>실시간 답변</h3>
+                <h3 id="answerTitle">실시간 답변</h3>
                 <div id="answerBox" class="answer-box"></div>
                 <div id="checkErrors" class="notice warn" hidden></div>
 
@@ -329,13 +333,14 @@
                     <div class="answer-box"><p id="plainText" class="pre" style="margin:0"></p></div>
                 </div>
 
-                <div style="margin-top: 20px; border-top: 1px solid var(--line); padding-top: 15px;">
+                <div id="sourceSection" style="margin-top: 20px; border-top: 1px solid var(--line); padding-top: 15px;">
                     <h3>참조 출처 목록</h3>
                     <div id="sourceList" style="margin-top: 8px; font-size: 13px;"></div>
                 </div>
             </div>
         </dialog>
 
+        <script src="/conversation_session.js"></script>
         <script>
             const $ = id => document.getElementById(id);
 
@@ -404,6 +409,31 @@
                 const sources = data.sources || [];
                 const v = data.validation || {};
                 const errs = v.errors || [];
+                const conversation = data.conversation || {};
+                const clarification = Boolean(data.needs_clarification);
+
+                $('resultTitle').textContent = clarification ? '추가 정보가 필요합니다' : '분석 결과 및 출처';
+                $('answerTitle').textContent = clarification ? '확인 질문' : '실시간 답변';
+                $('metrics').hidden = clarification;
+                $('sourceSection').hidden = clarification;
+
+                const conversationNote = $('conversationNote');
+                if (clarification) {
+                    conversationNote.textContent = '모호한 부분이 있어 뉴스 검색과 답변 생성을 실행하지 않았습니다. 아래 확인 질문에 답해 주세요.';
+                    conversationNote.hidden = false;
+                } else if (conversation.used_fallback) {
+                    conversationNote.textContent = '질문 재작성을 완료하지 못해 원문으로 검색했습니다. ' + (conversation.note || '');
+                    conversationNote.hidden = false;
+                } else if (conversation.search_query && conversation.search_query !== conversation.original_question) {
+                    conversationNote.textContent = '이전 대화를 반영해 검색 질문을 정리했습니다: ' + conversation.search_query;
+                    conversationNote.hidden = false;
+                } else {
+                    conversationNote.hidden = true;
+                }
+                const turnCount = Number(conversation.turn_count || 0);
+                $('conversationStatus').textContent = turnCount
+                    ? '이어진 대화 · 최근 답변 ' + turnCount + '개를 바탕으로 후속 질문을 이해합니다.'
+                    : '새 대화 · 이전 답변을 바탕으로 후속 질문을 할 수 있습니다.';
 
                 $('sourceList').previousElementSibling.textContent =
                     data.insufficient ? '검색된 기사 (답변에는 사용되지 않음)' : '참조 출처 목록';
@@ -524,6 +554,7 @@
                 asking = true;
                 const btn = $('generateButton');
                 btn.disabled = true;
+                $('newConversationBtn').disabled = true;
                 $('result').hidden = true;
                 $('errorState').hidden = true;
                 $('loadingState').hidden = false;
@@ -534,7 +565,12 @@
                     const res = await fetch('/api/ask', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ question: question, compare: $('compare').checked, compare_db: $('compareDb').checked })
+                        body: JSON.stringify({
+                            question: question,
+                            compare: $('compare').checked,
+                            compare_db: $('compareDb').checked,
+                            session_id: window.VeriFiveConversation.getSessionId(),
+                        })
                     });
                     let data = null;
                     try { data = await res.json(); } catch (_) { /* JSON이 아닌 응답 */ }
@@ -544,6 +580,8 @@
                     renderResult(result);
                     $('loadingState').hidden = true;
                     $('result').hidden = false;
+                    $('question').value = '';
+                    $('question').dispatchEvent(new Event('input'));
                 } catch (error) {
                     console.error(error);
                     $('loadingState').hidden = true;
@@ -551,6 +589,34 @@
                     $('errorState').hidden = false;
                 } finally {
                     asking = false;
+                    btn.disabled = false;
+                    $('newConversationBtn').disabled = false;
+                }
+            });
+
+            $('newConversationBtn').addEventListener('click', async () => {
+                if (asking) return;
+                const btn = $('newConversationBtn');
+                btn.disabled = true;
+                try {
+                    const res = await fetch('/api/conversation/reset', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ session_id: window.VeriFiveConversation.getSessionId() }),
+                    });
+                    let data = null;
+                    try { data = await res.json(); } catch (_) { /* JSON이 아닌 응답 */ }
+                    if (!res.ok) throw new Error((data && data.detail) || '대화 초기화에 실패했습니다.');
+
+                    window.VeriFiveConversation.resetSessionId();
+                    $('question').value = '';
+                    $('question').dispatchEvent(new Event('input'));
+                    $('conversationStatus').textContent = '새 대화가 시작됐습니다. 이전 대화는 다음 질문에 사용되지 않습니다.';
+                    if ($('resultDialog').open) $('resultDialog').close();
+                    $('question').focus();
+                } catch (error) {
+                    $('conversationStatus').textContent = '대화 초기화 실패: ' + (error.message || '오류가 발생했습니다.');
+                } finally {
                     btn.disabled = false;
                 }
             });

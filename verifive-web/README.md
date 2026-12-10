@@ -1,6 +1,6 @@
 # VeriFive 공통 웹 이미지
 
-로컬 Docker와 Google Cloud Run(서울)에서 같은 이미지(`verifive-web:v1`)를 실행합니다. 기존 `DB_연결_테스트 (1).ipynb` CELL 23의 HTML을 그대로 추출했으며, 노트북은 변경하지 않습니다. Colab에서 CELL 23까지 실행한 상태여야 실제 질문에 답할 수 있습니다.
+로컬 Docker와 Google Cloud Run(서울)에서 같은 이미지(`verifive-web:v1`)를 실행합니다. 현재 HTML은 대화 세션 ID 전달·후속 질문 재작성 표시·되묻기·새 대화 초기화를 지원합니다. 팀원 각자의 실제 서비스 확인에는 `2-2 대화 이력 기반 질의응답 구현/VeriFive_2-2_통합실행.ipynb`를 사용하는 것이 가장 간단합니다. 이 실행기는 Docker 없이 Colab FastAPI가 이 HTML과 세션 스크립트를 직접 제공하도록 최신 서비스 노트북을 메모리에서 통합합니다.
 
 ## 1. 로컬 Docker (Windows PowerShell)
 
@@ -65,20 +65,20 @@ gcloud run services update verifive-web --region=asia-northeast3 --update-env-va
 
 ## 3. 구성 및 제한
 
-- `/` 및 `/index.html`: 기존 HTML 제공
-- `POST /api/ask`: 기존 FastAPI 질문 제출 API로 HTTPS 전달
+- `/` 및 `/index.html`: 대화 세션을 지원하는 현재 HTML 제공
+- `/conversation_session.js`: 브라우저 세션 ID 생성·유지·재발급 스크립트 제공
+- `POST /api/ask`: `session_id`를 포함한 FastAPI 질문 제출 API로 HTTPS 전달
 - `GET /api/ask/status/{job_id}`: 기존 작업 상태 API로 HTTPS 전달 (12자리 16진수 ID)
+- `POST /api/conversation/reset`: 서버에 저장된 해당 세션의 대화 이력 삭제 API로 HTTPS 전달
 - `/healthz`: 웹 서버 상태 확인
 - `/api/db/freeze`, `/docs` 등은 웹 컨테이너에서 전달하지 않습니다. Colab의 직접 ngrok 주소에서는 기존 API가 그대로 노출됩니다.
 - 기존 FastAPI에 인증이 없어 직접 ngrok URL에 대한 접근 제한이 별도로 필요합니다. 외부 공개 전 사용자 인증, API 접근 제어 및 요청 제한을 구성해야 합니다. 이 초기 이미지는 팀 내부 테스트용입니다.
 - Cloud Run의 기본 HTTPS는 Google이 처리하고, Nginx→ngrok 연결은 인증서를 검증합니다. 로컬 접속은 HTTP입니다.
-- Colab, Neon DB, 모델, 검색, 작업 큐, 기존 HTML 코드는 수정하지 않았습니다. HTML 내부의 문구도 원본 그대로입니다.
+- 2-2 로직은 `followup/*.py`와 웹 파일에 반영했습니다. 실제 Colab 확인에는 2-2 통합 실행 노트북이 최신 서비스 노트북을 메모리에서 연결하며, 검색 알고리즘, Neon DB, 모델 자체는 변경하지 않았습니다. Docker·Cloud Run 방식을 사용할 때도 같은 API와 UI를 연결합니다.
 - Cloud Run의 이미지 저장소, 네트워크, 로그, 연산은 무료 한도 초과 시 과금될 수 있습니다. 최대 인스턴스 1은 과금 상한을 보장하지 않습니다.
 
 ## 4. 제공 전 검증 범위
 
-- 원본 CELL 23 HTML과 추출된 HTML의 일치 확인.
-- JavaScript 및 셸 문법 검사 통과.
-- Nginx 1.26.3 설정 검사 통과.
-- 로컬 Nginx와 모의 HTTPS API를 연결하여 질문 POST, 상태 GET, JSON 본문, Host 헤더, TLS 인증서 검증, 관리자 경로 차단, 장애 시 503 응답 검증.
-- 제공 환경에 Docker 엔진이 없어 Docker 이미지 빌드 및 실제 Colab/ngrok, Cloud Run 연동은 실행하지 않았습니다. 위 빌드 및 실행 명령으로 최종 확인해야 합니다.
+- 모듈형 `ConversationJobRunner`의 후속 질문·DB 비교·되묻기 분기와 정적 웹의 세션 스크립트·초기화 API 경로를 자동 테스트로 확인합니다.
+- JavaScript 세션 테스트와 실제 브라우저의 질문 제출·재작성 표시·되묻기·새 대화 초기화는 가짜 API로 검증합니다.
+- Docker 이미지 빌드와 최신 노트북 결합, 실제 Colab/ngrok/Cloud Run 연동은 별도로 최종 확인해야 합니다.
