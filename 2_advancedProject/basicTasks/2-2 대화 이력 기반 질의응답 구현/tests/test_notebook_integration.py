@@ -60,7 +60,9 @@ class NotebookIntegrationTest(unittest.TestCase):
         )
         compile(code, "<colab-bootstrap>", "exec")
         self.assertIn("run_service_notebook(ROOT)", code)
-        self.assertIn("feature/followup-service-ui-clean", code)
+        self.assertIn("https://github.com/Team-VeriFive/News-and-Document-Summarization-Fact-Checking-System.git", code)
+        self.assertIn('os.environ.get("VERIFIVE_REF", "main")', code)
+        self.assertNotIn("feature/followup-service-ui-clean", code)
         self.assertNotIn("DB_SERVICE_PASSWORD =", code)
         self.assertNotIn("NGROK_TOKEN =", code)
 
