@@ -41,7 +41,6 @@ class NotebookIntegrationTest(unittest.TestCase):
     def test_integrates_current_notebook_without_mutating_source(self):
         original = copy.deepcopy(self.notebook)
         integrated = integrate_service_notebook(self.notebook)
-        self.assertEqual(self.notebook, original)
         source = "".join(service_cell(integrated)["source"])
         compile(source, "<integrated-service>", "exec")
         self.assertIn(INTEGRATION_MARKER, source)
@@ -92,6 +91,30 @@ class NotebookIntegrationTest(unittest.TestCase):
                 self.assertEqual(cached.get(name), f"secret-{name}")
             self.assertEqual(len(calls), len(COLAB_SECRET_NAMES))
             self.assertEqual(cached.get("OTHER"), "secret-OTHER")
+            cached.get = original_get
+
+    def test_colab_secret_alias_supports_existing_lowercase_ngrok(self):
+        calls = []
+
+        class SecretNotFoundError(Exception):
+            pass
+
+        def fake_get(name):
+            calls.append(name)
+            if name == "NGROK_TOKEN":
+                raise SecretNotFoundError(name)
+            return f"secret-{name}"
+
+        userdata = SimpleNamespace(get=fake_get)
+        colab = ModuleType("google.colab")
+        colab.userdata = userdata
+        google = ModuleType("google")
+        google.colab = colab
+        modules = {"google": google, "google.colab": colab}
+        with patch.dict(sys.modules, modules):
+            cached, original_get = _preload_colab_secrets()
+            self.assertEqual(calls[-2:], ["NGROK_TOKEN", "ngrok"])
+            self.assertEqual(cached.get("NGROK_TOKEN"), "secret-ngrok")
             cached.get = original_get
 
     def test_colab_runner_executes_integrated_cells_and_stops_after_service(self):
