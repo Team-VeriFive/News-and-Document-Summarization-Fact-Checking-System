@@ -95,12 +95,12 @@ def rewrite(
     prompt = PROMPT_TEMPLATE.format(history=memory.history_text(), question=question)
     try:
         data = _extract_json(llm_fn(prompt))
-    except (ValueError, json.JSONDecodeError) as exc:
+    except Exception as exc:
         return RewriteResult(
             question,
             question,
             used_fallback=True,
-            note=f"LLM 출력 파싱 실패: {exc}",
+            note=f"LLM 호출 또는 출력 파싱 실패: {exc}",
         )
 
     standalone = str(data.get("standalone_question", "")).strip()

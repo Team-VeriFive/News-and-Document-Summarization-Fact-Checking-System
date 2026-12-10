@@ -53,6 +53,16 @@ class ConversationOutcome:
 AnswerFn = Callable[[str], ServiceAnswer]
 
 
+def validate_session_id(value: str) -> str:
+    """HTTP·작업 큐·메모리 저장소가 공통으로 사용할 세션 ID를 검증한다."""
+    session_id = str(value or "").strip()
+    if not session_id:
+        raise ValueError("session_id가 비어 있습니다")
+    if len(session_id) > 128:
+        raise ValueError("session_id는 128자 이하여야 합니다")
+    return session_id
+
+
 class ConversationRuntime:
     """session_id 단위로 질문 재작성 → 기존 답변 → 이력 저장을 실행한다."""
 
@@ -61,12 +71,7 @@ class ConversationRuntime:
 
     @staticmethod
     def _session_id(value: str) -> str:
-        session_id = str(value or "").strip()
-        if not session_id:
-            raise ValueError("session_id가 비어 있습니다")
-        if len(session_id) > 128:
-            raise ValueError("session_id는 128자 이하여야 합니다")
-        return session_id
+        return validate_session_id(value)
 
     def prepare(
         self,
