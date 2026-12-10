@@ -13,7 +13,7 @@ Colab 셀에 있던 2-2 기능을 VSCode에서 수정·테스트할 수 있는 P
 
 ## 팀원 각자 실제 서비스에서 확인
 
-**PR 병합 전 확인용:** [Colab에서 2-2 통합 실행 노트북 열기](https://colab.research.google.com/github/sanghoon0504-gif/News-and-Document-Summarization-Fact-Checking-System/blob/feature/followup-service-ui-clean/2_advancedProject/basicTasks/2-2%20%EB%8C%80%ED%99%94%20%EC%9D%B4%EB%A0%A5%20%EA%B8%B0%EB%B0%98%20%EC%A7%88%EC%9D%98%EC%9D%91%EB%8B%B5%20%EA%B5%AC%ED%98%84/VeriFive_2-2_%ED%86%B5%ED%95%A9%EC%8B%A4%ED%96%89.ipynb)
+**최신 main 실행용:** [Colab에서 2-2 통합 실행 노트북 열기](https://colab.research.google.com/github/Team-VeriFive/News-and-Document-Summarization-Fact-Checking-System/blob/main/2_advancedProject/basicTasks/2-2%20%EB%8C%80%ED%99%94%20%EC%9D%B4%EB%A0%A5%20%EA%B8%B0%EB%B0%98%20%EC%A7%88%EC%9D%98%EC%9D%91%EB%8B%B5%20%EA%B5%AC%ED%98%84/VeriFive_2-2_%ED%86%B5%ED%95%A9%EC%8B%A4%ED%96%89.ipynb)
 
 이 노트북은 원본 서비스 노트북을 덮어쓰거나 전체 노트북 사본을 커밋하지 않습니다. `followup/notebook_integration.py`가 최신 원본을 읽어 **메모리에서만 서비스 셀을 통합**하고, `followup/colab_service_runner.py`가 모든 코드 셀을 순서대로 실행합니다. 실제 Neon DB, 네이버 기사 수집, BGE-M3, Qwen과 함께 2-2 세션 및 새 UI가 같은 FastAPI 서버에서 동작하며 Docker나 별도 로컬 프록시는 필요 없습니다.
 
