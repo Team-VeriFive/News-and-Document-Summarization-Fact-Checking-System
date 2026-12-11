@@ -188,6 +188,12 @@ def healthz():
         routes + '@app.post("/api/db/freeze")\n',
         "대화 초기화·정적 스크립트 API",
     )
+    source = _replace_once(
+        source,
+        '\nngrok.set_auth_token(userdata.get("NGROK_TOKEN"))',
+        '\n# ngrok 인증 토큰은 위 조건부 설정에서만 저장합니다.',
+        "ngrok 중복 인증",
+    )
     compile(source, "<verifive-service-cell>", "exec")
     return source
 
