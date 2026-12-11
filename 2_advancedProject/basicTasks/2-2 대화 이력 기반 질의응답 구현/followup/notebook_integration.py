@@ -21,6 +21,18 @@ def _replace_once(source: str, old: str, new: str, label: str) -> str:
     return source.replace(old, new, 1)
 
 
+def _replace_one_of(source: str, options: tuple[tuple[str, str], ...], label: str) -> str:
+    """서비스 노트북 버전별 연결 위치 중 정확히 하나만 적용한다."""
+    matches = [(old, new) for old, new in options if source.count(old) == 1]
+    if len(matches) != 1:
+        counts = [source.count(old) for old, _ in options]
+        raise ValueError(
+            f"{label} 연결 위치가 버전별로 {counts}건입니다. 최신 서비스 노트북인지 확인하세요."
+        )
+    old, new = matches[0]
+    return source.replace(old, new, 1)
+
+
 def integrate_service_cell(source: str) -> str:
     """최신 서비스 셀에 세션·실제 UI·작업 실행기를 연결한 코드를 반환한다."""
     if INTEGRATION_MARKER in source:
@@ -29,14 +41,7 @@ def integrate_service_cell(source: str) -> str:
     if SERVICE_CELL_MARKER not in source:
         raise ValueError("서비스 UI 셀이 아닙니다")
 
-    source = _replace_once(
-        source,
-        '''class AskInput(BaseModel):
-    question: str
-    compare: bool = False      # True면 근거 없는 일반 LLM 답변도 함께 생성
-    compare_db: bool = False   # 최신 수집 없이 DB 기사만으로 답한 RAG도 생성
-''',
-        '''class AskInput(BaseModel):
+    ask_input_integrated = '''class AskInput(BaseModel):
     question: str
     compare: bool = False      # True면 근거 없는 일반 LLM 답변도 함께 생성
     compare_db: bool = False   # 최신 수집 없이 DB 기사만으로 답한 RAG도 생성
@@ -45,7 +50,27 @@ def integrate_service_cell(source: str) -> str:
 
 class ConversationResetInput(BaseModel):
     session_id: str = ""
+'''
+    source = _replace_one_of(
+        source,
+        (
+            (
+                '''class AskInput(BaseModel):
+    question: str
+    compare: bool = False      # True면 근거 없는 일반 LLM 답변도 함께 생성
+    compare_db: bool = False   # 최신 수집 없이 DB 기사만으로 답한 RAG도 생성
 ''',
+                ask_input_integrated,
+            ),
+            (
+                '''class AskInput(BaseModel):
+    question: str
+    compare: bool = False      # True면 근거 없는 일반 LLM 답변도 함께 생성
+    # compare_db: bool = False   # 최신 수집 없이 DB 기사만으로 답한 RAG도 생성
+''',
+                ask_input_integrated,
+            ),
+        ),
         "AskInput",
     )
 
@@ -137,15 +162,7 @@ HTML = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
         "2-2 실행기",
     )
 
-    source = _replace_once(
-        source,
-        '''    job_id = uuid.uuid4().hex[:12]
-    jobs[job_id] = {"status": "queued", "percent": 0, "stage": "대기 중", "error": None,
-                    "result": None, "compare_db": body.compare_db}   # DB 전용 비교 여부를 작업에 기록
-    _job_queue.put((job_id, question, body.compare))
-    return {"job_id": job_id}
-''',
-        '''    job_id = uuid.uuid4().hex[:12]
+    ask_api_integrated = '''    job_id = uuid.uuid4().hex[:12]
     try:
         session_id = resolve_session_id(body.session_id, job_id)
     except ValueError as exc:
@@ -154,7 +171,30 @@ HTML = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
                     "result": None, "compare_db": body.compare_db}   # DB 전용 비교 여부를 작업에 기록
     _job_queue.put((job_id, question, body.compare, session_id))
     return {"job_id": job_id}
+'''
+    source = _replace_one_of(
+        source,
+        (
+            (
+                '''    job_id = uuid.uuid4().hex[:12]
+    jobs[job_id] = {"status": "queued", "percent": 0, "stage": "대기 중", "error": None,
+                    "result": None, "compare_db": body.compare_db}   # DB 전용 비교 여부를 작업에 기록
+    _job_queue.put((job_id, question, body.compare))
+    return {"job_id": job_id}
 ''',
+                ask_api_integrated,
+            ),
+            (
+                '''    job_id = uuid.uuid4().hex[:12]
+    jobs[job_id] = {"status": "queued", "percent": 0, "stage": "대기 중", "error": None,
+                    # "result": None, "compare_db": body.compare_db}   # DB 전용 비교 여부를 작업에 기록
+                    "result": None}
+    _job_queue.put((job_id, question, body.compare))
+    return {"job_id": job_id}
+''',
+                ask_api_integrated,
+            ),
+        ),
         "질문 API",
     )
 
@@ -182,12 +222,21 @@ def healthz():
 
 
 '''
-    source = _replace_once(
-        source,
-        '@app.post("/api/db/freeze")\n',
-        routes + '@app.post("/api/db/freeze")\n',
-        "대화 초기화·정적 스크립트 API",
-    )
+    db_freeze_anchor = '\n@app.post("/api/db/freeze")\n'
+    if db_freeze_anchor in source:
+        source = _replace_once(
+            source,
+            db_freeze_anchor,
+            '\n' + routes + '@app.post("/api/db/freeze")\n',
+            "대화 초기화·정적 스크립트 API",
+        )
+    else:
+        source = _replace_once(
+            source,
+            '\n@app.get("/api/ask/status/{job_id}")\n',
+            '\n' + routes + '@app.get("/api/ask/status/{job_id}")\n',
+            "대화 초기화·정적 스크립트 API",
+        )
     source = _replace_once(
         source,
         '\nngrok.set_auth_token(userdata.get("NGROK_TOKEN"))',
