@@ -41,6 +41,7 @@ class NotebookIntegrationTest(unittest.TestCase):
     def test_integrates_current_notebook_without_mutating_source(self):
         original = copy.deepcopy(self.notebook)
         integrated = integrate_service_notebook(self.notebook)
+        self.assertEqual(self.notebook, original)
         source = "".join(service_cell(integrated)["source"])
         compile(source, "<integrated-service>", "exec")
         self.assertIn(INTEGRATION_MARKER, source)
