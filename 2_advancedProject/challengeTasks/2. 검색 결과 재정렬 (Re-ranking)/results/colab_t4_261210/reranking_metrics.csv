@@ -1,0 +1,4 @@
+method,question_count,Hit@1,Hit@3,Hit@5,Hit@10,MRR@10
+before,16,0.9375,1.0,1.0,1.0,0.96875
+after,16,1.0,1.0,1.0,1.0,1.0
+delta(after-before),16,0.0625,0.0,0.0,0.0,0.03125
