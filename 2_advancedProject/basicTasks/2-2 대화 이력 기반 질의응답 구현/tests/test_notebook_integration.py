@@ -118,6 +118,30 @@ class NotebookIntegrationTest(unittest.TestCase):
             self.assertEqual(cached.get("NGROK_TOKEN"), "secret-ngrok")
             cached.get = original_get
 
+    def test_colab_secret_read_retries_once_after_permission_timeout(self):
+        calls = []
+
+        class SecretNotFoundError(Exception):
+            pass
+
+        def fake_get(name):
+            calls.append(name)
+            if name == "NGROK_TOKEN" or (name == "ngrok" and calls.count("ngrok") == 1):
+                raise SecretNotFoundError(name)
+            return f"secret-{name}"
+
+        userdata = SimpleNamespace(get=fake_get)
+        colab = ModuleType("google.colab")
+        colab.userdata = userdata
+        google = ModuleType("google")
+        google.colab = colab
+        modules = {"google": google, "google.colab": colab}
+        with patch.dict(sys.modules, modules):
+            cached, original_get = _preload_colab_secrets()
+            self.assertEqual(calls[-3:], ["NGROK_TOKEN", "ngrok", "ngrok"])
+            self.assertEqual(cached.get("NGROK_TOKEN"), "secret-ngrok")
+            cached.get = original_get
+
     def test_colab_runner_executes_integrated_cells_and_stops_after_service(self):
         calls = []
 

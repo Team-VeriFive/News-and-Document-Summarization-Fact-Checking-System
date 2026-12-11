@@ -39,12 +39,22 @@ def _preload_colab_secrets():
     for name in COLAB_SECRET_NAMES:
         aliases = COLAB_SECRET_ALIASES.get(name, (name,))
         for index, alias in enumerate(aliases):
-            try:
-                values[name] = userdata.get(alias)
+            is_last_alias = index == len(aliases) - 1
+            # 첫 권한 승인 직후 Colab이 시간 초과를 반환해도 한 번 더 읽으면
+            # 승인된 값을 바로 가져올 수 있으므로 셀 전체를 다시 실행할 필요가 없게 한다.
+            for attempt in range(2 if is_last_alias else 1):
+                try:
+                    values[name] = userdata.get(alias)
+                    break
+                except Exception as exc:
+                    if type(exc).__name__ != "SecretNotFoundError":
+                        raise
+                    if not is_last_alias:
+                        break
+                    if attempt == 1:
+                        raise
+            if name in values:
                 break
-            except Exception as exc:
-                if type(exc).__name__ != "SecretNotFoundError" or index == len(aliases) - 1:
-                    raise
     original_get = userdata.get
 
     def cached_get(key):
