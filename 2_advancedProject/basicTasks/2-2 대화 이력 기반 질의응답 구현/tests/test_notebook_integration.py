@@ -1,12 +1,18 @@
 import copy
 import json
 import os
+import sys
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
-from followup.colab_service_runner import NOTEBOOK_RELATIVE_PATH, run_service_notebook
+from followup.colab_service_runner import (
+    COLAB_SECRET_NAMES,
+    NOTEBOOK_RELATIVE_PATH,
+    _preload_colab_secrets,
+    run_service_notebook,
+)
 from followup.notebook_integration import (
     INTEGRATION_MARKER,
     SERVICE_CELL_MARKER,
@@ -45,6 +51,8 @@ class NotebookIntegrationTest(unittest.TestCase):
         self.assertIn('@app.post("/api/conversation/reset")', source)
         self.assertIn('@app.get("/conversation_session.js")', source)
         self.assertIn('HTML = (WEB_ROOT / "index.html").read_text', source)
+        self.assertEqual(source.count("ngrok.set_auth_token("), 1)
+        self.assertIn('if not Path("~/.config/ngrok/ngrok.yml").expanduser().exists():', source)
         self.assertNotIn(INTEGRATION_MARKER, "".join(service_cell(self.notebook)["source"]))
 
     def test_integration_is_idempotent(self):
@@ -65,6 +73,76 @@ class NotebookIntegrationTest(unittest.TestCase):
         self.assertNotIn("feature/followup-service-ui-clean", code)
         self.assertNotIn("DB_SERVICE_PASSWORD =", code)
         self.assertNotIn("NGROK_TOKEN =", code)
+
+    def test_colab_secrets_are_preloaded_without_repeated_nested_reads(self):
+        calls = []
+
+        def fake_get(name):
+            calls.append(name)
+            return f"secret-{name}"
+
+        userdata = SimpleNamespace(get=fake_get)
+        colab = ModuleType("google.colab")
+        colab.userdata = userdata
+        google = ModuleType("google")
+        google.colab = colab
+        modules = {"google": google, "google.colab": colab}
+        with patch.dict(sys.modules, modules):
+            cached, original_get = _preload_colab_secrets()
+            self.assertEqual(calls, list(COLAB_SECRET_NAMES))
+            for name in COLAB_SECRET_NAMES:
+                self.assertEqual(cached.get(name), f"secret-{name}")
+            self.assertEqual(len(calls), len(COLAB_SECRET_NAMES))
+            self.assertEqual(cached.get("OTHER"), "secret-OTHER")
+            cached.get = original_get
+
+    def test_colab_secret_alias_supports_existing_lowercase_ngrok(self):
+        calls = []
+
+        class SecretNotFoundError(Exception):
+            pass
+
+        def fake_get(name):
+            calls.append(name)
+            if name == "NGROK_TOKEN":
+                raise SecretNotFoundError(name)
+            return f"secret-{name}"
+
+        userdata = SimpleNamespace(get=fake_get)
+        colab = ModuleType("google.colab")
+        colab.userdata = userdata
+        google = ModuleType("google")
+        google.colab = colab
+        modules = {"google": google, "google.colab": colab}
+        with patch.dict(sys.modules, modules):
+            cached, original_get = _preload_colab_secrets()
+            self.assertEqual(calls[-2:], ["NGROK_TOKEN", "ngrok"])
+            self.assertEqual(cached.get("NGROK_TOKEN"), "secret-ngrok")
+            cached.get = original_get
+
+    def test_colab_secret_read_retries_once_after_permission_timeout(self):
+        calls = []
+
+        class SecretNotFoundError(Exception):
+            pass
+
+        def fake_get(name):
+            calls.append(name)
+            if name == "NGROK_TOKEN" or (name == "ngrok" and calls.count("ngrok") == 1):
+                raise SecretNotFoundError(name)
+            return f"secret-{name}"
+
+        userdata = SimpleNamespace(get=fake_get)
+        colab = ModuleType("google.colab")
+        colab.userdata = userdata
+        google = ModuleType("google")
+        google.colab = colab
+        modules = {"google": google, "google.colab": colab}
+        with patch.dict(sys.modules, modules):
+            cached, original_get = _preload_colab_secrets()
+            self.assertEqual(calls[-3:], ["NGROK_TOKEN", "ngrok", "ngrok"])
+            self.assertEqual(cached.get("NGROK_TOKEN"), "secret-ngrok")
+            cached.get = original_get
 
     def test_colab_runner_executes_integrated_cells_and_stops_after_service(self):
         calls = []
