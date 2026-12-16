@@ -121,6 +121,7 @@ class ConversationResetInput(BaseModel):
 # ──────────────── 2-2 대화 이력·공통 웹 UI 통합 ────────────────
 # VERIFIVE_2_2_RUNTIME_INTEGRATION
 # 원본 ipynb는 바꾸지 않고 Colab 실행 시 이 코드가 메모리에서만 추가됩니다.
+import importlib
 import os
 import subprocess
 import sys
@@ -171,6 +172,11 @@ from followup import (
     resolve_session_id,
     validate_session_id,
 )
+# 같은 Colab 커널에서 서비스를 재시작할 때도 새 커밋의 저장 로직을 사용한다.
+import monitoring.store
+importlib.reload(monitoring.store)
+import monitoring
+importlib.reload(monitoring)
 from monitoring import MetricsStore, NeonMetricsRepository, ServiceMonitor
 from reranking import CrossEncoderReranker, SearchDBReranker
 
