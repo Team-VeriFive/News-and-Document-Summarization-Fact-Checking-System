@@ -154,6 +154,7 @@ for required in (
     FOLLOWUP_ROOT / "followup" / "__init__.py",
     WEB_ROOT / "index.html",
     WEB_ROOT / "conversation_session.js",
+    WEB_ROOT / "history.js",
     RERANK_ROOT / "reranking" / "__init__.py",
     MONITORING_ROOT / "monitoring" / "__init__.py",
     MONITORING_ROOT / "dashboard.html",
@@ -274,6 +275,14 @@ def conversation_reset(body: ConversationResetInput):
 def conversation_session_script():
     return FileResponse(
         WEB_ROOT / "conversation_session.js",
+        media_type="text/javascript",
+    )
+
+
+@app.get("/history.js")
+def conversation_history_script():
+    return FileResponse(
+        WEB_ROOT / "history.js",
         media_type="text/javascript",
     )
 

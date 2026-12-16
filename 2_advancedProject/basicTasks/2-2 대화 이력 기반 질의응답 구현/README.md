@@ -26,7 +26,8 @@ Colab 셀에 있던 2-2 기능을 VSCode에서 수정·테스트할 수 있는 P
 3. 노트북의 코드 셀 하나를 실행하고 출력되는 ngrok 주소를 엽니다.
 4. 첫 질문과 후속 질문을 차례로 입력합니다. 원문 질문과 독립형 검색 질의가 구분되고 대화 턴이 증가하는지 확인합니다.
 5. `＋ 새 대화`를 누른 뒤 후속 질문 형태를 입력해 이전 세션을 사용하지 않는지 확인합니다.
-6. 상단 `운영 모니터링` 또는 `/monitoring`에서 요청·검색·생성·전체 시간과 오류 기록을 확인합니다.
+6. `대화기록`에서 저장된 질문을 선택해 당시의 답변과 출처가 다시 표시되는지 확인합니다. 이 조회는 `/api/ask` 없이 기존 `/api/history` API만 사용합니다.
+7. 상단 `운영 모니터링` 또는 `/monitoring`에서 요청·검색·생성·전체 시간과 오류 기록을 확인합니다.
 
 예시는 `삼성전자의 HBM 공급 확대 소식을 알려줘.` → `그 회사의 최근 주가 전망도 알려줘.`입니다. 답변 품질 평가와 별개로 세션 전달·재작성·초기화의 실제 서비스 동작을 확인하는 절차입니다.
 
@@ -45,7 +46,8 @@ Colab 셀에 있던 2-2 기능을 VSCode에서 수정·테스트할 수 있는 P
 | `followup/vllm_backend.py` | Qwen2.5-14B-Instruct-AWQ + vLLM L4 백엔드 |
 | `followup/cli.py` | 실제 모델 평가 실행 및 문항별·평균 지연 시간 출력 |
 | `ui/conversation_session.js` | 브라우저의 `session_id` 생성·재사용·재발급 |
-| `tests/` | 재작성, 세션, 서비스 연결, 노트북 통합, 웹 연결 테스트 |
+| `ui/history.js` | 저장된 질문·답변 목록 및 상세 조회, 응답·UUID 검증 |
+| `tests/` | 재작성, 세션, 기록 조회, 서비스 연결, 노트북 통합, 웹 연결 테스트 |
 
 ## 실제 서비스 연결 지점
 
@@ -55,10 +57,11 @@ Colab 셀에 있던 2-2 기능을 VSCode에서 수정·테스트할 수 있는 P
 - `/api/ask` → 작업 큐 → `_worker` → `_run_job`까지 동일한 세션 ID 전달
 - `_answer_question`, `_to_ui_payload`, `_judge_claim`, `save_answer`를 재사용하는 `ConversationJobRunner`
 - 최신 서비스에서 제거된 `_answer_db_only`, `_db_only_payload`는 선택 기능으로 처리하고, DB-only 비교 요청 시 명확한 오류 반환
-- `POST /api/conversation/reset`, `GET /conversation_session.js`, `GET /healthz`
+- `POST /api/conversation/reset`, `GET /conversation_session.js`, `GET /history.js`, `GET /healthz`
+- 기존 `GET /api/history`, `GET /api/history/{public_id}`를 새 UI의 대화기록 목록·다시 보기에 연결
 - `BAAI/bge-reranker-v2-m3` 재정렬: 기본 후보 100개, `VERIFIVE_RERANK=0`으로 비활성화, `VERIFIVE_RERANK_CANDIDATES`로 후보 수 변경
 - `GET /monitoring`, `GET /api/monitoring/summary`, `GET /api/monitoring/recent`
-- Colab FastAPI가 `verifive-web/index.html`과 세션 스크립트를 직접 제공
+- Colab FastAPI가 `verifive-web/index.html`과 세션·기록 스크립트를 직접 제공
 
 원본 `.ipynb` 파일이나 다른 셀은 바꾸지 않으며, 최신 서비스 셀 구조가 달라져 연결 위치를 찾지 못하면 실행을 중단합니다. 수동으로 같은 연결을 적용해야 한다면 이 파일의 `integrate_service_cell()`에 들어 있는 코드가 기준입니다.
 
@@ -67,10 +70,10 @@ Colab 셀에 있던 2-2 기능을 VSCode에서 수정·테스트할 수 있는 P
 ```bash
 code "2_advancedProject/basicTasks/2-2 대화 이력 기반 질의응답 구현"
 python -m unittest discover -s tests -v
-node --test tests/test_conversation_session.js
+node --test tests/test_conversation_session.js tests/test_history.js
 ```
 
-2026-12-16 최종 작업본에서 Python 37개와 JavaScript 3개 테스트가 통과했습니다. Python 단위 테스트는 가짜 LLM을 사용하므로 GPU, 모델 다운로드, 외부 API가 필요 없습니다. 실제 모델 성능이나 최종 서비스 검증을 대신하지 않습니다.
+2026-12-17 작업본에서 Python 42개와 JavaScript 9개 테스트가 통과했습니다. 재정렬 23개와 모니터링 7개 회귀 테스트를 포함한 PR 전체 Python 검증은 72개입니다. Python 단위 테스트는 가짜 LLM을 사용하므로 GPU, 모델 다운로드, 외부 API가 필요 없습니다. 실제 모델 성능이나 최종 서비스 검증을 대신하지 않습니다.
 
 ## 저수준 사용법
 
@@ -115,10 +118,16 @@ python -m followup.cli --output results/rewrite_results_14b.jsonl
 
 같은 세션의 `그 회사의 최근 주가 전망도 알려줘.`는 `삼성전자의 최근 주가 전망은 무엇인가요?`로 재작성됐고, 새 세션에서는 원문이 유지됐습니다. 세 요청 모두 성공했으며 `evaluation.service_metrics`와 `evaluation.questions`의 실제 행을 Neon에서 SELECT해 질의·턴·플래그·지연 시간이 일치함을 확인했습니다. 원시 응답과 요약은 저장소 루트 `results/colab_l4_261216/`에 보관합니다.
 
+## 2026-12-17 저장된 Q&A 다시 보기 검증
+
+새 통합 UI에 빠져 있던 대화기록 화면을 기존 `/api/history` API에 다시 연결했습니다. 최근 50개 목록, 저장된 답변·출처 상세, 새로고침을 실제 브라우저에서 확인했습니다. 브라우저 검증은 실제 UI 코드와 모의 조회 데이터를 사용했으며, 상세를 열 때 `/api/ask` 호출이 없고 현재 세션 상태가 유지되는 것을 확인했습니다.
+
+어제 사용한 L4 ngrok 런타임은 현재 오프라인(`ERR_NGROK_3200`)이고 로컬 환경에는 Neon 접속 비밀 값이 없으므로, 이번 대화기록 목록·상세의 실제 Neon 재조회는 아직 완료하지 않았습니다. 다음 L4 실행 노트북으로 이 브랜치를 열어 위 6번 절차를 확인해야 합니다.
+
 ## 현재 검증 범위와 제한
 
 - 핵심 로직, JSONL 저장, 서비스 어댑터, 원본 보존형 노트북 통합과 정적 웹 연결은 자동 테스트로 확인했습니다.
 - 위 실측은 세션·재작성·기록 동작을 검증한 것이며 답변 품질 개선을 뜻하지 않습니다. 서비스 UI 응답에는 재정렬 점수가 없으므로 도전 2의 순위 지표는 전용 평가 노트북 결과로 별도 확인합니다.
 - 대화 메모리와 대시보드 집계는 서버 프로세스 안에 저장되므로 여러 워커·서버 재시작 환경에서는 공용 저장소가 필요합니다.
 - 모니터링은 질문·답변 원문을 수집하지 않지만, 2-2 평가용 `save_answer`는 기존 서비스 계약에 따라 원문 질문과 답변 결과를 `evaluation.questions`에 저장합니다.
-- 3-3 최종 통합·배포와 Docker 변경은 이번 범위가 아닙니다.
+- 3-3 최종 통합·배포는 이번 범위가 아니며, 대화기록 정적 파일 제공에 필요한 웹 컨테이너 복사·프록시 설정만 포함합니다.

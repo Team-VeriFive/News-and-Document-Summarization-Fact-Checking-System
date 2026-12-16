@@ -28,6 +28,26 @@ class StaticWebIntegrationTest(unittest.TestCase):
         self.assertIn("id=\"conversationNote\"", html)
         self.assertIn("data.needs_clarification", html)
 
+    def test_history_ui_reuses_saved_answers_without_new_model_calls(self):
+        html = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        dockerfile = (WEB_ROOT / "Dockerfile").read_text(encoding="utf-8")
+        nginx = (WEB_ROOT / "default.conf.template").read_text(encoding="utf-8")
+        self.assertIn('<script src="/history.js"></script>', html)
+        self.assertIn("id=\"navHistory\"", html)
+        self.assertIn("id=\"historyList\"", html)
+        self.assertIn("window.VeriFiveHistory.listHistory()", html)
+        self.assertIn("window.VeriFiveHistory.getHistoryItem(publicId)", html)
+        self.assertIn("renderResult(item.result, { historical: true })", html)
+        self.assertIn("새 뉴스 검색이나 모델 호출은 실행하지 않았습니다", html)
+        self.assertIn("COPY history.js", dockerfile)
+        self.assertIn("location = /history.js", nginx)
+        self.assertIn("location = /api/history", nginx)
+        self.assertIn('location ~ "^/api/history/', nginx)
+        self.assertEqual(
+            (TASK_ROOT / "ui" / "history.js").read_bytes(),
+            (WEB_ROOT / "history.js").read_bytes(),
+        )
+
     def test_notebook_bootstrap_uses_github_instead_of_drive(self):
         integration = (TASK_ROOT / "followup" / "notebook_integration.py").read_text(encoding="utf-8")
         bootstrap = (TASK_ROOT / "VeriFive_2-2_통합실행.ipynb").read_text(encoding="utf-8")
