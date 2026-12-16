@@ -12,6 +12,36 @@ from typing import Any
 
 SERVICE_CELL_MARKER = "# cell 23. UI 구현부"
 INTEGRATION_MARKER = "# VERIFIVE_2_2_RUNTIME_INTEGRATION"
+ENVIRONMENT_MARKER = 'SECRETS_DIR = "/content/drive/MyDrive/secrets"'
+COLAB_ENV_MARKER = "# VERIFIVE_COLAB_SECRETS_ENV"
+
+
+def integrate_environment_cell(source: str) -> str:
+    """원본의 Drive .env 의존성을 Colab 보안 비밀 주입으로 바꾼다."""
+    if COLAB_ENV_MARKER in source:
+        return source
+    old = '''SECRETS_DIR = "/content/drive/MyDrive/secrets"
+ENV_PATH = next(
+    (os.path.join(SECRETS_DIR, n) for n in [".env", ".env.example"]
+     if os.path.isfile(os.path.join(SECRETS_DIR, n))),
+    None,
+)
+if ENV_PATH is None or not load_dotenv(ENV_PATH, override=True):
+    raise FileNotFoundError(f"{SECRETS_DIR} 에서 .env 를 읽지 못했습니다. 목록: {os.listdir(SECRETS_DIR)}")
+'''
+    new = '''# VERIFIVE_COLAB_SECRETS_ENV
+# 실행기가 미리 승인·캐시한 Colab 보안 비밀만 환경 변수에 주입합니다.
+# 원본 서비스의 MyDrive/secrets/.env 파일은 요구하지 않습니다.
+from google.colab import userdata
+for _secret_name in (
+    "DB_HOST", "DB_NAME", "DB_SERVICE_USER", "DB_SERVICE_PASSWORD",
+    "NAVER_CLIENT_ID", "NAVER_CLIENT_SECRET", "NGROK_TOKEN",
+):
+    os.environ[_secret_name] = userdata.get(_secret_name)
+ENV_PATH = None
+'''
+    source = _replace_once(source, old, new, "Colab 보안 비밀 환경 설정")
+    return source
 
 
 def _replace_once(source: str, old: str, new: str, label: str) -> str:
@@ -276,8 +306,24 @@ def healthz():
 
 
 def integrate_service_notebook(notebook: dict[str, Any]) -> dict[str, Any]:
-    """원본 dict와 파일을 보존한 채 서비스 셀 하나만 통합한 사본을 반환한다."""
+    """원본 dict와 파일을 보존한 채 환경 설정과 서비스 셀을 통합한다."""
     integrated = copy.deepcopy(notebook)
+    environment_matches = [
+        cell for cell in integrated.get("cells", [])
+        if cell.get("cell_type") == "code"
+        and (
+            ENVIRONMENT_MARKER in "".join(cell.get("source", []))
+            or COLAB_ENV_MARKER in "".join(cell.get("source", []))
+        )
+    ]
+    if len(environment_matches) != 1:
+        raise ValueError(f"환경 설정 셀이 {len(environment_matches)}건입니다")
+    environment_cell = environment_matches[0]
+    environment_source = integrate_environment_cell("".join(environment_cell.get("source", [])))
+    environment_cell["source"] = environment_source.splitlines(keepends=True)
+    environment_cell["outputs"] = []
+    environment_cell["execution_count"] = None
+
     matches = [
         cell for cell in integrated.get("cells", [])
         if cell.get("cell_type") == "code"
