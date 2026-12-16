@@ -53,6 +53,12 @@ class RewriteTest(unittest.TestCase):
         self.assertTrue(result.is_followup)
         self.assertFalse(result.used_fallback)
 
+    def test_changed_followup_is_marked_even_if_model_omits_flag(self):
+        payload = '{"standalone_question": "연차와 반차 규정의 차이는?", "is_followup": false, "needs_clarification": false, "clarification_question": ""}'
+        result = rewrite("그럼 반차는?", make_memory(), llm_returning(payload))
+        self.assertEqual(result.search_query, "연차와 반차 규정의 차이는?")
+        self.assertTrue(result.is_followup)
+
     def test_m02_restores_half_day_leave(self):
         memory = ConversationMemory()
         memory.add_turn(Turn(user_question="연차 휴가 규정 알려줘", answer="15일입니다."))
