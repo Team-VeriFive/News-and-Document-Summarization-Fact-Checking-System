@@ -39,11 +39,14 @@ class MetricsStoreTests(unittest.TestCase):
 
 
 class FakeCursor:
-    def __init__(self):
+    def __init__(self, errors=None):
         self.calls = []
+        self.errors = list(errors or [])
 
     def execute(self, sql, params=None):
         self.calls.append((sql, params))
+        if self.errors:
+            raise self.errors.pop(0)
 
     def __enter__(self):
         return self
@@ -67,15 +70,15 @@ class FakeConnection:
 
 
 class FakeDatabase:
-    def __init__(self):
-        self.cursor_instance = FakeCursor()
+    def __init__(self, errors=None):
+        self.cursor_instance = FakeCursor(errors)
 
     def connect(self):
         return FakeConnection(self.cursor_instance)
 
 
 class NeonRepositoryTests(unittest.TestCase):
-    def test_schema_and_event_are_recorded_without_question_text(self):
+    def test_existing_table_and_event_are_used_without_ddl_or_question_text(self):
         database = FakeDatabase()
         repository = NeonMetricsRepository(database)
         repository.initialize()
@@ -90,10 +93,26 @@ class NeonRepositoryTests(unittest.TestCase):
 
         self.assertTrue(repository.health()["ready"])
         self.assertEqual(len(database.cursor_instance.calls), 2)
+        probe_sql, _ = database.cursor_instance.calls[0]
+        self.assertIn("SELECT 1 FROM evaluation.service_metrics LIMIT 0", probe_sql)
         insert_sql, params = database.cursor_instance.calls[1]
         self.assertIn("evaluation.service_metrics", insert_sql)
+        self.assertNotIn("CREATE", " ".join(sql for sql, _ in database.cursor_instance.calls))
         self.assertNotIn("question", insert_sql.lower())
         self.assertEqual(params[0], "a")
+
+    def test_missing_table_still_initializes_schema(self):
+        class UndefinedTable(Exception):
+            pass
+
+        database = FakeDatabase([UndefinedTable()])
+        repository = NeonMetricsRepository(database)
+        repository.initialize()
+
+        self.assertTrue(repository.health()["ready"])
+        self.assertEqual(len(database.cursor_instance.calls), 2)
+        schema_sql, _ = database.cursor_instance.calls[1]
+        self.assertIn("CREATE TABLE IF NOT EXISTS evaluation.service_metrics", schema_sql)
 
     def test_database_failure_is_visible_and_does_not_raise(self):
         class BrokenDatabase:

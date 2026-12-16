@@ -161,6 +161,17 @@ class NeonMetricsRepository:
     def initialize(self) -> None:
         try:
             with self.database.connect() as conn, conn.cursor() as cur:
+                cur.execute("SELECT 1 FROM evaluation.service_metrics LIMIT 0")
+            self._ready = True
+            self._error_type = None
+            return
+        except Exception:
+            # 테이블이 없는 환경에서만 초기 DDL을 시도한다. 기존 테이블을 쓰는
+            # 서비스 계정에는 schema CREATE 권한을 요구하지 않는다.
+            pass
+
+        try:
+            with self.database.connect() as conn, conn.cursor() as cur:
                 cur.execute(self.schema_path.read_text(encoding="utf-8"))
             self._ready = True
             self._error_type = None
