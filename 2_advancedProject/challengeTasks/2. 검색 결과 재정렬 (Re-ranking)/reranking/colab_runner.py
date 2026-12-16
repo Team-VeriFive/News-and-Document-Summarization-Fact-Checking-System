@@ -28,6 +28,10 @@ from google.colab import userdata
 from psycopg.rows import dict_row
 from sentence_transformers import SentenceTransformer
 from zoneinfo import ZoneInfo
+
+for _secret_name in ("DB_HOST", "DB_NAME", "DB_SERVICE_USER", "DB_SERVICE_PASSWORD"):
+    if not os.getenv(_secret_name):
+        os.environ[_secret_name] = userdata.get(_secret_name)
 """
 
 FINAL_SOURCE = """\
