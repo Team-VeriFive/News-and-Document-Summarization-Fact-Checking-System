@@ -75,3 +75,35 @@ test('날짜가 없거나 잘못됐으면 미확인으로 표시한다', () => {
     assert.equal(api.formatDate('not-a-date'), '날짜 미확인');
     assert.notEqual(api.formatDate('2026-12-16T06:18:51+00:00'), '날짜 미확인');
 });
+
+test('실제 HTTP 서버에서 목록과 상세를 GET으로 조회한다', async t => {
+    const http = require('node:http');
+    const api = browser();
+    const calls = [];
+    const server = http.createServer((request, reply) => {
+        calls.push({ method: request.method, url: request.url });
+        reply.setHeader('Content-Type', 'application/json; charset=utf-8');
+        if (request.method === 'GET' && request.url === '/api/history') {
+            reply.end(JSON.stringify([{ id: PUBLIC_ID, question: 'HTTP 저장 질문' }]));
+        } else if (request.method === 'GET' && request.url === '/api/history/' + PUBLIC_ID) {
+            reply.end(JSON.stringify({ question: 'HTTP 저장 질문', result: { answer: 'HTTP 저장 답변' } }));
+        } else {
+            reply.statusCode = 404;
+            reply.end(JSON.stringify({ detail: '허용하지 않는 경로' }));
+        }
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    t.after(() => new Promise(resolve => server.close(resolve)));
+
+    const baseUrl = 'http://127.0.0.1:' + server.address().port;
+    const httpFetch = url => fetch(baseUrl + url);
+    const items = await api.listHistory(httpFetch);
+    const item = await api.getHistoryItem(PUBLIC_ID, httpFetch);
+
+    assert.equal(items[0].question, 'HTTP 저장 질문');
+    assert.equal(item.result.answer, 'HTTP 저장 답변');
+    assert.deepEqual(calls, [
+        { method: 'GET', url: '/api/history' },
+        { method: 'GET', url: '/api/history/' + PUBLIC_ID },
+    ]);
+});
