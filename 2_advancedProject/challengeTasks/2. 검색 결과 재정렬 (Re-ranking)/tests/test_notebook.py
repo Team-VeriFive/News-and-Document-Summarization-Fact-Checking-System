@@ -27,6 +27,9 @@ class NotebookTests(unittest.TestCase):
         self.assertIn("candidate_k=100", source)
         self.assertIn("available_article_ids=available_article_ids", source)
         self.assertIn("save_evaluation_results", source)
+        self.assertIn("importlib.reload(reranking.colab_runner)", source)
+        self.assertIn("importlib.reload(reranking.evaluation)", source)
+        self.assertIn("importlib.reload(reranking.reranker)", source)
 
     def test_bootstrap_python_is_syntactically_valid(self):
         notebook = json.loads(NOTEBOOK_PATH.read_text(encoding="utf-8"))
