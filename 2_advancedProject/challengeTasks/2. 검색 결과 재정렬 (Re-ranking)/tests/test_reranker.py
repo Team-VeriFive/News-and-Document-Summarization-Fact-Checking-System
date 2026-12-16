@@ -106,6 +106,21 @@ class SearchDBRerankerTests(unittest.TestCase):
         self.assertEqual(calls[0]["article_ids"], ["a"])
         self.assertEqual(calls[0]["min_score"], 0.25)
 
+    def test_current_search_method_is_supported(self):
+        candidates = [{"chunk_id": "a", "text": "A", "score": 0.9}]
+
+        class CurrentSearchManager:
+            def search(self, **kwargs):
+                return candidates
+
+        adapter = SearchDBReranker(
+            CurrentSearchManager(),
+            CrossEncoderReranker(model=FakeCrossEncoder([0.4])),
+        )
+        result = adapter.search("질문", top_k=1)
+        self.assertEqual(result[0]["rerank_score"], 0.4)
+        self.assertEqual(result[0]["rank"], 1)
+
     def test_adapter_empty_candidates_do_not_call_model(self):
         model = FakeCrossEncoder([])
         adapter = SearchDBReranker(

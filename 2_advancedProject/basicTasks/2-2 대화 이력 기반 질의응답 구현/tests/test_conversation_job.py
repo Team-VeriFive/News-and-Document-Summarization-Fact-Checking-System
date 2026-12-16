@@ -134,6 +134,27 @@ class ConversationJobRunnerTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             resolve_session_id("", "")
 
+    def test_current_namespace_without_db_only_saves_history(self):
+        saved = []
+        current_namespace = {
+            key: value for key, value in self.namespace.items()
+            if key not in {"_answer_db_only", "_db_only_payload"}
+        }
+        current_namespace["save_answer"] = lambda question, result: saved.append(
+            (question, result)
+        )
+        runner = ConversationJobRunner.from_namespace(
+            current_namespace,
+            runtime=ConversationRuntime(),
+            rewrite_llm=lambda prompt: self.fail("첫 질문은 재작성하지 않습니다"),
+        )
+
+        result = runner.run("job-1", "최신 서비스 질문", False, "session-current")
+
+        self.assertEqual(result["search_query"], "최신 서비스 질문")
+        self.assertEqual(saved, [("최신 서비스 질문", result)])
+        self.assertEqual(self.jobs["job-1"]["status"], "done")
+
     def test_direct_constructor_matches_namespace_adapter(self):
         runner = ConversationJobRunner(
             jobs=self.jobs,

@@ -26,12 +26,13 @@ class ConversationJobRunner:
     jobs: MutableMapping[str, dict[str, Any]]
     set_state: Callable[..., None]
     answer_question: Callable[[str, str, bool], tuple]
-    answer_db_only: Callable[[str], tuple]
     to_ui_payload: Callable[..., dict[str, Any]]
-    db_only_payload: Callable[..., dict[str, Any]]
     judge_claim: Callable[..., Any]
     runtime: ConversationRuntime
     rewrite_llm: LLMFn
+    answer_db_only: Callable[[str], tuple] | None = None
+    db_only_payload: Callable[..., dict[str, Any]] | None = None
+    save_answer: Callable[[str, dict[str, Any]], None] | None = None
     clock: Callable[[], float] = time.perf_counter
 
     @classmethod
@@ -47,12 +48,13 @@ class ConversationJobRunner:
             jobs=namespace["jobs"],
             set_state=namespace["_set"],
             answer_question=namespace["_answer_question"],
-            answer_db_only=namespace["_answer_db_only"],
+            answer_db_only=namespace.get("_answer_db_only"),
             to_ui_payload=namespace["_to_ui_payload"],
-            db_only_payload=namespace["_db_only_payload"],
+            db_only_payload=namespace.get("_db_only_payload"),
             judge_claim=namespace["_judge_claim"],
             runtime=runtime,
             rewrite_llm=rewrite_llm,
+            save_answer=namespace.get("save_answer"),
         )
 
     def run(
@@ -71,6 +73,8 @@ class ConversationJobRunner:
             # DB 전용 비교와 실시간 수집 답변이 서로 다른 질의를 쓰지 않도록 한다.
             db_rag = db_retrieved = None
             if self.jobs[job_id].get("compare_db"):
+                if not self.answer_db_only or not self.db_only_payload:
+                    raise RuntimeError("현재 서비스는 DB 전용 비교를 지원하지 않습니다.")
                 self.set_state(
                     job_id,
                     percent=3,
@@ -135,6 +139,8 @@ class ConversationJobRunner:
 
         self.set_state(job_id, percent=98, stage="사실 여부 판정 중")
         result["claim_verdict"] = self.judge_claim(outcome.search_query, rag, result)
+        if self.save_answer:
+            self.save_answer(outcome.original_question, result)
         self.set_state(
             job_id,
             status="done",

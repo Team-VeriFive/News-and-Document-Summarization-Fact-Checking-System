@@ -51,8 +51,11 @@ class NotebookIntegrationTest(unittest.TestCase):
         self.assertIn('@app.post("/api/conversation/reset")', source)
         self.assertIn('@app.get("/conversation_session.js")', source)
         self.assertIn('HTML = (WEB_ROOT / "index.html").read_text', source)
-        self.assertEqual(source.count("ngrok.set_auth_token("), 1)
-        self.assertIn('if not Path("~/.config/ngrok/ngrok.yml").expanduser().exists():', source)
+        self.assertIn('SearchDBReranker(', source)
+        self.assertIn('ServiceMonitor(', source)
+        self.assertIn("service_monitor.register_routes(", source)
+        self.assertNotIn('\nngrok.set_auth_token(userdata.get("NGROK_TOKEN"))', source)
+        self.assertIn('conf.get_default().auth_token = os.getenv("NGROK_TOKEN")', source)
         self.assertNotIn(INTEGRATION_MARKER, "".join(service_cell(self.notebook)["source"]))
 
     def test_integration_is_idempotent(self):

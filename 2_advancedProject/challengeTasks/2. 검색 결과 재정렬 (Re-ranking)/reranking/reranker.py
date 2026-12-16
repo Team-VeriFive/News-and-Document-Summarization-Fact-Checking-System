@@ -162,11 +162,25 @@ class SearchDBReranker:
         *,
         candidate_k: int = 100,
     ) -> None:
-        self._search_db = getattr(search_backend, "search_db", search_backend)
+        search_db = getattr(search_backend, "search_db", None)
+        search = getattr(search_backend, "search", None)
+        self._search_db = search_db or search or search_backend
         if not callable(self._search_db):
-            raise TypeError("search_backend는 search_db 메서드나 호출 가능한 객체여야 합니다.")
+            raise TypeError(
+                "search_backend는 search_db/search 메서드나 호출 가능한 객체여야 합니다."
+            )
         self.reranker = reranker
         self.candidate_k = _positive_int("candidate_k", candidate_k)
+
+    def search(
+        self,
+        query: str,
+        article_ids: Sequence[str] | None = None,
+        top_k: int = 4,
+        min_score: float = 0.2,
+    ) -> list[dict[str, Any]]:
+        """현재 서비스의 ``search`` 호출 계약을 유지한다."""
+        return self.search_db(query, article_ids, top_k, min_score)
 
     def search_db(
         self,

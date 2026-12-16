@@ -117,15 +117,22 @@ FOLLOWUP_ROOT = Path(os.environ.get(
         / "2_advancedProject/basicTasks/2-2 대화 이력 기반 질의응답 구현"),
 ))
 WEB_ROOT = VERIFIVE_REPO_ROOT / "verifive-web"
+RERANK_ROOT = VERIFIVE_REPO_ROOT / "2_advancedProject/challengeTasks/2. 검색 결과 재정렬 (Re-ranking)"
+MONITORING_ROOT = VERIFIVE_REPO_ROOT / "2_advancedProject/challengeTasks/4. 서비스 운영 모니터링"
 for required in (
     FOLLOWUP_ROOT / "followup" / "__init__.py",
     WEB_ROOT / "index.html",
     WEB_ROOT / "conversation_session.js",
+    RERANK_ROOT / "reranking" / "__init__.py",
+    MONITORING_ROOT / "monitoring" / "__init__.py",
+    MONITORING_ROOT / "dashboard.html",
+    MONITORING_ROOT / "schema.sql",
 ):
     if not required.is_file():
-        raise FileNotFoundError(f"2-2 통합 파일이 없습니다: {required}")
-if str(FOLLOWUP_ROOT) not in sys.path:
-    sys.path.insert(0, str(FOLLOWUP_ROOT))
+        raise FileNotFoundError(f"통합 실행 파일이 없습니다: {required}")
+for package_root in (FOLLOWUP_ROOT, RERANK_ROOT, MONITORING_ROOT):
+    if str(package_root) not in sys.path:
+        sys.path.insert(0, str(package_root))
 
 from followup import (
     ConversationJobRunner,
@@ -134,6 +141,25 @@ from followup import (
     resolve_session_id,
     validate_session_id,
 )
+from monitoring import MetricsStore, NeonMetricsRepository, ServiceMonitor
+from reranking import CrossEncoderReranker, SearchDBReranker
+
+# 최신 VectorSearchManager.search를 그대로 호출하면서 후보 수만 넓혀 재정렬합니다.
+if os.environ.get("VERIFIVE_RERANK", "1") == "1":
+    vector_search_manager = SearchDBReranker(
+        vector_search_manager,
+        CrossEncoderReranker(device="cuda"),
+        candidate_k=int(os.environ.get("VERIFIVE_RERANK_CANDIDATES", "100")),
+    )
+
+# 셀 재실행 후에도 현재 프로세스의 누적 지표를 유지하고 Neon에 완료 요청을 기록합니다.
+monitoring_store = globals().get("monitoring_store") or MetricsStore()
+service_monitor = ServiceMonitor(
+    store=monitoring_store,
+    repository=NeonMetricsRepository(DATABASE),
+)
+service_monitor.initialize_storage()
+service_monitor.instrument(globals())
 
 # 셀을 다시 실행할 때도 프로세스가 살아 있다면 기존 대화를 유지합니다.
 conversation_runtime = globals().get("conversation_runtime") or ConversationRuntime()
@@ -158,7 +184,7 @@ HTML = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
     source = _replace_once(
         source,
         "# ──────────────── FastAPI ────────────────\napp = FastAPI()\n",
-        integration + "# ──────────────── FastAPI ────────────────\napp = FastAPI()\n",
+        integration + "# ──────────────── FastAPI ────────────────\napp = FastAPI()\nservice_monitor.register_routes(app, (MONITORING_ROOT / 'dashboard.html').read_text(encoding='utf-8'))\n",
         "2-2 실행기",
     )
 
@@ -237,9 +263,11 @@ def healthz():
             '\n' + routes + '@app.get("/api/ask/status/{job_id}")\n',
             "대화 초기화·정적 스크립트 API",
         )
-    source = _replace_once(
-        source,
-        '\nngrok.set_auth_token(userdata.get("NGROK_TOKEN"))',
+    legacy_ngrok_auth = '\nngrok.set_auth_token(userdata.get("NGROK_TOKEN"))'
+    if legacy_ngrok_auth in source:
+        source = _replace_once(
+            source,
+            legacy_ngrok_auth,
         '\n# ngrok 인증 토큰은 위 조건부 설정에서만 저장합니다.',
         "ngrok 중복 인증",
     )
