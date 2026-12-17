@@ -185,6 +185,11 @@ importlib.reload(monitoring.store)
 import monitoring
 importlib.reload(monitoring)
 from monitoring import MetricsStore, NeonMetricsRepository, ServiceMonitor
+# 같은 커널 재실행 때도 최신 검색 계약 어댑터를 사용하도록 캐시를 갱신합니다.
+import reranking.reranker
+importlib.reload(reranking.reranker)
+import reranking
+importlib.reload(reranking)
 from reranking import CrossEncoderReranker, SearchDBReranker
 
 # 최신 VectorSearchManager.search를 그대로 호출하면서 후보 수만 넓혀 재정렬합니다.

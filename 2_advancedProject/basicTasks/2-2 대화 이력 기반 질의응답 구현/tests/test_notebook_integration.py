@@ -55,6 +55,8 @@ class NotebookIntegrationTest(unittest.TestCase):
         self.assertIn('ServiceMonitor(', source)
         self.assertIn("importlib.reload(monitoring.store)", source)
         self.assertIn("importlib.reload(monitoring)", source)
+        self.assertIn("importlib.reload(reranking.reranker)", source)
+        self.assertIn("importlib.reload(reranking)", source)
         self.assertIn("service_monitor.register_routes(", source)
         self.assertNotIn('\nngrok.set_auth_token(userdata.get("NGROK_TOKEN"))', source)
         self.assertIn('conf.get_default().auth_token = os.getenv("NGROK_TOKEN")', source)
