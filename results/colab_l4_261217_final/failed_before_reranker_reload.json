@@ -1,0 +1,88 @@
+{
+  "started_at": "2026-12-17T08:16:20.623788+00:00",
+  "finished_at": "2026-12-17T08:16:21.149866+00:00",
+  "base_url": "https://awkward-product-ecosphere.ngrok-free.dev",
+  "request": {
+    "question": "삼성전자의 HBM 공급 확대 소식을 알려줘.",
+    "session_id": "l4-final-20261217-c",
+    "compare": false,
+    "compare_db": false
+  },
+  "accepted": {
+    "job_id": "634a46b0ca7d"
+  },
+  "job": {
+    "status": "error",
+    "percent": 80,
+    "stage": "실패",
+    "error": "[관련 구절 검색 중] TypeError: EvidenceSearchManager.search() got an unexpected keyword argument 'article_ids'",
+    "result": null,
+    "compare_db": false
+  },
+  "monitoring_summary": {
+    "request_count": 2,
+    "success_count": 0,
+    "error_count": 2,
+    "error_rate": 100.0,
+    "active_count": 0,
+    "total_ms": {
+      "avg": null,
+      "p50": null,
+      "p95": null,
+      "max": null
+    },
+    "generation_ms": {
+      "avg": null,
+      "p50": null,
+      "p95": null,
+      "max": null
+    },
+    "retrieval_ms": {
+      "avg": 0.028,
+      "p50": 0.026,
+      "p95": 0.031,
+      "max": 0.031
+    },
+    "error_types": {
+      "TypeError": 2
+    },
+    "generated_at": "2026-12-17T08:16:21.313672+00:00",
+    "storage": {
+      "backend": "Neon evaluation.service_metrics",
+      "ready": true,
+      "error_type": null
+    }
+  },
+  "monitoring_recent": [
+    {
+      "job_id": "634a46b0ca7d",
+      "status": "error",
+      "started_at": "2026-12-17T08:16:20.890336+00:00",
+      "finished_at": "2026-12-17T08:16:20.893494+00:00",
+      "total_ms": null,
+      "generation_ms": null,
+      "retrieval_ms": 0.031,
+      "model": null,
+      "source_count": null,
+      "insufficient": null,
+      "is_followup": null,
+      "error_stage": "관련 구절 검색 중",
+      "error_type": "TypeError"
+    },
+    {
+      "job_id": "eaf556c4808c",
+      "status": "error",
+      "started_at": "2026-12-17T07:42:23.715180+00:00",
+      "finished_at": "2026-12-17T07:42:43.962916+00:00",
+      "total_ms": null,
+      "generation_ms": null,
+      "retrieval_ms": 0.026,
+      "model": null,
+      "source_count": null,
+      "insufficient": null,
+      "is_followup": null,
+      "error_stage": "관련 구절 검색 중",
+      "error_type": "TypeError"
+    }
+  ]
+}

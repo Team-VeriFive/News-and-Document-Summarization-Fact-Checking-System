@@ -1,0 +1,77 @@
+{
+  "runtime": "Google Colab NVIDIA L4",
+  "model": "Qwen/Qwen2.5-14B-Instruct-AWQ",
+  "base_url": "https://awkward-product-ecosphere.ngrok-free.dev",
+  "monitoring_storage": {
+    "backend": "Neon evaluation.service_metrics",
+    "ready": true
+  },
+  "successful_requests": [
+    {
+      "job_id": "08fcb315bfcd",
+      "public_id": "01a2831c-1201-75ad-8acc-30497022256b",
+      "session_id": "l4-final-20261217-e",
+      "original_question": "삼성전자의 HBM 공급 확대 소식을 알려줘.",
+      "status": "done",
+      "turn_count": 1,
+      "is_followup": false,
+      "verdict": "TRUE",
+      "source_count": 3,
+      "total_ms": 36620.0,
+      "generation_ms": 5735.52
+    },
+    {
+      "job_id": "d821909273e5",
+      "public_id": "01a28323-08b3-7053-a74a-72fdc73c8871",
+      "session_id": "l4-final-20261217-e",
+      "original_question": "그 회사의 최근 주가 전망도 알려줘.",
+      "search_query": "삼성전자의 최근 주가 전망은 무엇인가요?",
+      "status": "done",
+      "turn_count": 2,
+      "is_followup": true,
+      "verdict": null,
+      "source_count": 4,
+      "total_ms": 41001.3,
+      "generation_ms": 6229.57
+    },
+    {
+      "job_id": "1fc21a02681b",
+      "public_id": "01a28323-b011-7521-8b5b-0d639139f26e",
+      "session_id": "l4-final-20261217-f",
+      "original_question": "그 회사의 최근 주가 전망도 알려줘.",
+      "search_query": "그 회사의 최근 주가 전망도 알려줘.",
+      "status": "done",
+      "turn_count": 1,
+      "is_followup": false,
+      "verdict": "INSUFFICIENT",
+      "source_count": 4,
+      "total_ms": 20711.5,
+      "generation_ms": 4598.01
+    }
+  ],
+  "failed_before_fix": [
+    {
+      "job_id": "eaf556c4808c",
+      "error_stage": "관련 구절 검색 중",
+      "error_type": "TypeError",
+      "cause": "구형 article_ids 인자 전달"
+    },
+    {
+      "job_id": "634a46b0ca7d",
+      "error_stage": "관련 구절 검색 중",
+      "error_type": "TypeError",
+      "cause": "같은 Colab 커널의 구형 reranker 모듈 캐시"
+    }
+  ],
+  "verification_reports": {
+    "history_api": "history_api_verification.json",
+    "neon_direct_select": "neon_select_verification.json",
+    "ui": "ui_history_verification.json"
+  },
+  "passed": true,
+  "notes": [
+    "모니터링의 다른 성공 요청 9d2cc688282d는 이번 최종 검증 3건에 포함하지 않았다.",
+    "재정렬 점수는 외부 API/UI payload에 노출되지 않아 별도 점수 실측은 하지 않았다.",
+    "브리핑 업데이트의 DEV_DATABASE no password supplied 경고는 이 Q&A·모니터링 Neon 연결과 무관한 비차단 관찰 사항이다."
+  ]
+}

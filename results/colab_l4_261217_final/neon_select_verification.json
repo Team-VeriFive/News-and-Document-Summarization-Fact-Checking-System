@@ -1,0 +1,73 @@
+{
+  "source": "Colab L4에서 DATABASE.connect()로 Neon 직접 SELECT",
+  "success_cases": [
+    {
+      "file": "final_01_first.json",
+      "job_id": "08fcb315bfcd",
+      "public_id": "01a2831c-1201-75ad-8acc-30497022256b",
+      "question_match": true,
+      "answer_sha256_match": true,
+      "source_count": 3,
+      "turn_count": 1,
+      "is_followup": false,
+      "verdict": "TRUE",
+      "total_ms": 36620.0,
+      "generation_ms": 5735.52,
+      "retrieval_ms": 30883.859,
+      "metrics_match": true
+    },
+    {
+      "file": "final_02_followup.json",
+      "job_id": "d821909273e5",
+      "public_id": "01a28323-08b3-7053-a74a-72fdc73c8871",
+      "question_match": true,
+      "answer_sha256_match": true,
+      "source_count": 4,
+      "turn_count": 2,
+      "is_followup": true,
+      "verdict": null,
+      "total_ms": 41001.3,
+      "generation_ms": 6229.57,
+      "retrieval_ms": 5706.677,
+      "metrics_match": true
+    },
+    {
+      "file": "final_03_new_session.json",
+      "job_id": "1fc21a02681b",
+      "public_id": "01a28323-b011-7521-8b5b-0d639139f26e",
+      "question_match": true,
+      "answer_sha256_match": true,
+      "source_count": 4,
+      "turn_count": 1,
+      "is_followup": false,
+      "verdict": "INSUFFICIENT",
+      "total_ms": 20711.5,
+      "generation_ms": 4598.01,
+      "retrieval_ms": 5343.233,
+      "metrics_match": true
+    }
+  ],
+  "failed_before_fix_cases": [
+    {
+      "file": "failed_before_evidence_fix.json",
+      "job_id": "eaf556c4808c",
+      "status": "error",
+      "error_stage": "관련 구절 검색 중",
+      "error_type": "TypeError",
+      "historical_failure_preserved": true
+    },
+    {
+      "file": "failed_before_reranker_reload.json",
+      "job_id": "634a46b0ca7d",
+      "status": "error",
+      "error_stage": "관련 구절 검색 중",
+      "error_type": "TypeError",
+      "historical_failure_preserved": true
+    }
+  ],
+  "passed": true,
+  "notes": [
+    "오류 2건은 수정 전 실패 이력이며 최종 성공 3건과 분리했다.",
+    "재정렬 점수는 API 응답과 Neon 조회 필드에 없어 실측하지 않았다."
+  ]
+}

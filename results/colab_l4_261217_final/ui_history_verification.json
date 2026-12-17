@@ -1,0 +1,50 @@
+{
+  "browser": "실제 Chrome (Kimi WebBridge)",
+  "base_url": "https://awkward-product-ecosphere.ngrok-free.dev",
+  "passed": true,
+  "history_cards": [
+    {
+      "public_id": "01a2831c-1201-75ad-8acc-30497022256b",
+      "expected_badge": "사실",
+      "observed_badge": "사실",
+      "passed": true
+    },
+    {
+      "public_id": "01a28323-08b3-7053-a74a-72fdc73c8871",
+      "expected_badge": null,
+      "observed_badge": null,
+      "qna_fallback_badge_absent": true,
+      "passed": true
+    },
+    {
+      "public_id": "01a28323-b011-7521-8b5b-0d639139f26e",
+      "expected_badge": "근거 부족",
+      "observed_badge": "근거 부족",
+      "passed": true
+    }
+  ],
+  "checks": {
+    "qna_badge_absent_globally": true,
+    "history_detail_uses_saved_response": true,
+    "history_detail_request_path": "/api/history/01a28323-08b3-7053-a74a-72fdc73c8871",
+    "history_detail_did_not_call_ask": true,
+    "saved_answer_displayed": true,
+    "saved_source_count": 4,
+    "saved_snippet_count": 4,
+    "citation_validation_passed_displayed": true,
+    "unsubmitted_draft_preserved_while_opening_detail": "작성 중인 임시 문장",
+    "session_id_preserved_while_opening_detail": true,
+    "session_id_restored_after_refresh": true,
+    "history_list_restored_after_refresh": true,
+    "monitoring_success_error_latency_followup_visible": true,
+    "monitoring_neon_ready": true
+  },
+  "screenshots": [
+    "ui-history-detail-l4.jpg",
+    "ui-monitoring-l4.jpg"
+  ],
+  "non_blocking_limitations": [
+    "페이지 새로고침 시 제출하지 않은 textarea draft는 복원되지 않는다.",
+    "retrieval_score와 rerank_score는 API/UI에 노출되지 않아 재정렬 점수 자체는 실측하지 않았다."
+  ]
+}

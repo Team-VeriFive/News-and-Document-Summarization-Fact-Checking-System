@@ -1,0 +1,29 @@
+[
+  {
+    "id": "01a2831c-1201-75ad-8acc-30497022256b",
+    "question": "삼성전자의 HBM 공급 확대 소식을 알려줘.",
+    "answer_sha256": "d73e25237237cfa80b48c0e0d3a45bf2d29645038b518e69e5b704e05c84e24b",
+    "source_count": 3,
+    "turn_count": 1,
+    "is_followup": false,
+    "verdict": "TRUE"
+  },
+  {
+    "id": "01a28323-08b3-7053-a74a-72fdc73c8871",
+    "question": "그 회사의 최근 주가 전망도 알려줘.",
+    "answer_sha256": "b9743b7bcce1feeee946cb577b9a591beb8a6dc310abe1bd5307b4065b486988",
+    "source_count": 4,
+    "turn_count": 2,
+    "is_followup": true,
+    "verdict": null
+  },
+  {
+    "id": "01a28323-b011-7521-8b5b-0d639139f26e",
+    "question": "그 회사의 최근 주가 전망도 알려줘.",
+    "answer_sha256": "359f1c43a215e538a9427055032daeb8a1b23634de2c003e2f8defd1826d320a",
+    "source_count": 4,
+    "turn_count": 1,
+    "is_followup": false,
+    "verdict": "INSUFFICIENT"
+  }
+]
