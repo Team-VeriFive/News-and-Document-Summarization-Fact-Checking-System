@@ -1,0 +1,56 @@
+{
+  "checks": {
+    "four_cards": true,
+    "two_columns": true,
+    "question_verdict_date_action": true,
+    "desktop_no_horizontal_overflow": true,
+    "detail_opens_saved_answer": true,
+    "history_does_not_call_ask": true,
+    "draft_and_session_survive": true,
+    "mobile_one_column": true,
+    "mobile_no_horizontal_overflow": true
+  },
+  "calls": {
+    "ask": 0,
+    "list": 1,
+    "detail": 1
+  },
+  "desktop": {
+    "columns": "485px 485px",
+    "count": 4,
+    "grid": "history-grid",
+    "ids": [
+      "01a28163-ce35-7dac-8cca-ae5b3b8b0fb7",
+      "01a28163-486a-7958-9b29-120f23d020f9",
+      "01a28162-6e97-7b03-a4c8-f915c7f10c7b",
+      "01a27ce8-c9c0-70b4-b134-b0ad9e5f7cfc"
+    ],
+    "labels": [
+      "그 회사의 최근 주가 전망도 알려줘. · Q&A · 2026. 12. 17. 오전 9:25:31 · 저장된 답변 보기",
+      "삼성전자의 최근 주가 전망은 어떻게 되며, 메모리 가격과 인공지능 수요가 실적에 미치는 영향도 함께 설명해줘. · 사실 아님 · 2026. 12. 17. 오전 9:24:57 · 저장된 답변 보기",
+      "삼성전자의 HBM 공급 확대 소식을 알려줘. · 사실 · 2026. 12. 17. 오전 9:24:01 · 저장된 답변 보기",
+      "관련 근거가 충분한지 확인해줘. · 근거 부족 · 2026. 12. 16. 오후 12:32:40 · 저장된 답변 보기"
+    ],
+    "overflow": false,
+    "texts": [
+      "Q&A\n2026. 12. 17. 오전 9:25:31\nQ\n그 회사의 최근 주가 전망도 알려줘.\n저장된 답변·출처 보기\n→",
+      "사실 아님\n2026. 12. 17. 오전 9:24:57\nQ\n삼성전자의 최근 주가 전망은 어떻게 되며, 메모리 가격과 인공지능 수요가 실적에 미치는 영향도 함께 설명해줘.\n저장된 답변·출처 보기\n→",
+      "사실\n2026. 12. 17. 오전 9:24:01\nQ\n삼성전자의 HBM 공급 확대 소식을 알려줘.\n저장된 답변·출처 보기\n→",
+      "근거 부족\n2026. 12. 16. 오후 12:32:40\nQ\n관련 근거가 충분한지 확인해줘.\n저장된 답변·출처 보기\n→"
+    ]
+  },
+  "detail": {
+    "answer": "저장된 답변 본문이 정상적으로 표시됩니다. 근거 1",
+    "draft": "카드 전환 입력 유지",
+    "open": true,
+    "session": "0b580a6b-2eb5-48ed-a8fe-fee1120b0527",
+    "sources": 1
+  },
+  "mobile": {
+    "cardWidth": 354,
+    "columns": "354px",
+    "overflow": false,
+    "viewport": 390
+  },
+  "passed": true
+}

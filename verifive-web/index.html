@@ -210,20 +210,61 @@
             .progress-box { margin-top: 0; text-align: left }
             .history-tools { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px }
             .history-tools span { color: var(--muted); font-size: 12px }
-            .hist-item { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px }
-            .hist-item:hover, .hist-item:focus-visible { border-color: var(--green); background: #fff }
-            .hist-q { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-            .hist-date { color: var(--muted); font-size: 12px; flex-shrink: 0 }
-            .hist-empty { color: var(--muted); text-align: center; padding: 40px 0 }
+            .history-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px }
+            .hist-item {
+                display: flex; flex-direction: column; align-items: stretch; gap: 16px;
+                width: 100%; min-height: 184px; margin: 0; padding: 18px;
+                text-align: left; background: var(--panel); border: 1px solid var(--line);
+                border-radius: 12px; box-shadow: 0 2px 0 #103a2d08;
+                transition: border-color .2s, background .2s, transform .2s, box-shadow .2s
+            }
+            .hist-item:hover, .hist-item:focus-visible {
+                border-color: var(--green); background: #fff; transform: translateY(-2px);
+                box-shadow: 0 8px 24px #103a2d12; outline: none
+            }
+            .hist-card-top { display: flex; justify-content: space-between; align-items: center; gap: 10px }
+            .hist-verdict {
+                flex-shrink: 0; padding: 2px 9px; border: 1px solid var(--line);
+                border-radius: 999px; color: var(--muted); background: #edf3f0;
+                font-size: 11px; font-weight: 700
+            }
+            .hist-verdict.TRUE { color: #0f5c3b; background: #e6f5ed; border-color: #7fcba3 }
+            .hist-verdict.FALSE { color: #8c1d18; background: #fdecea; border-color: #f2b8b5 }
+            .hist-verdict.INSUFFICIENT { color: #6b4e00; background: #fff6e0; border-color: #f0d58a }
+            .hist-question { display: flex; align-items: flex-start; gap: 12px; flex: 1 }
+            .hist-q-mark {
+                display: grid; place-items: center; flex-shrink: 0; width: 30px; height: 30px;
+                border-radius: 8px; background: var(--mint); color: var(--green);
+                font: 700 17px Georgia,serif
+            }
+            .hist-q {
+                flex: 1; min-width: 0; margin: 1px 0 0; font-size: 16px; line-height: 1.55;
+                font-weight: 700; overflow-wrap: anywhere; display: -webkit-box;
+                -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden
+            }
+            .hist-date { color: var(--muted); font-size: 11px; flex-shrink: 0 }
+            .hist-action {
+                display: flex; justify-content: space-between; align-items: center;
+                padding-top: 12px; border-top: 1px solid var(--line);
+                color: var(--green); font-size: 12px; font-weight: 700
+            }
+            .hist-action .arrow { font-size: 17px; transition: transform .2s }
+            .hist-item:hover .hist-action .arrow { transform: translateX(3px) }
+            .hist-empty { grid-column: 1 / -1; color: var(--muted); text-align: center; padding: 40px 0 }
             .hist-empty.error { color: #b3261e }
+            @media (max-width: 900px) {
+                .history-grid { grid-template-columns: 1fr }
+            }
             @media (max-width: 700px) {
-                header { padding: 0 16px }
-                aside { width: 170px; padding: 18px 10px }
-                main { padding: 30px 20px 45px }
-                .hero h1 { font-size: 30px }
-                .hist-item { align-items: flex-start; flex-wrap: wrap }
-                .hist-q { flex-basis: calc(100% - 32px); white-space: normal }
-                .hist-date { margin-left: 26px }
+                header { height: auto; min-height: 68px; padding: 10px 14px; gap: 8px }
+                header a[href="/monitoring"] { display: none }
+                .shell { display: block }
+                aside { width: 100%; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line) }
+                .nav { grid-template-columns: repeat(3, 1fr); gap: 6px }
+                .nav button { justify-content: center; padding: 10px 6px; font-size: 12px }
+                main { min-height: auto; padding: 28px 18px 45px }
+                .hero h1 { font-size: 28px }
+                .hist-item { min-height: 0 }
                 .metrics { grid-template-columns: repeat(2, 1fr) }
             }
         </style>
@@ -292,7 +333,7 @@
                         <span>최근 저장된 답변 50개까지 표시합니다.</span>
                         <button type="button" id="refreshHistoryBtn">새로고침</button>
                     </div>
-                    <div id="historyList" aria-live="polite"></div>
+                    <div id="historyList" class="history-grid" aria-live="polite"></div>
                 </section>
 
                 <!-- 3. 연결가이드 화면 -->
@@ -390,7 +431,7 @@
                 if (tabName === 'history') loadHistory();
             }
 
-            const VERDICT_EMOJI = { TRUE: '⭕', FALSE: '❌', INSUFFICIENT: '🔺' };
+            const VERDICT_LABEL = { TRUE: '사실', FALSE: '사실 아님', INSUFFICIENT: '근거 부족' };
             let historyRequestId = 0;
 
             async function loadHistory() {
@@ -406,11 +447,28 @@
                         return;
                     }
                     items.forEach(item => {
+                        const question = item.question || '(질문 없음)';
+                        const date = window.VeriFiveHistory.formatDate(item.created_at);
+                        const verdict = VERDICT_LABEL[item.verdict] || 'Q&A';
                         const button = el('button', 'hist-item');
                         button.type = 'button';
-                        button.appendChild(el('span', null, VERDICT_EMOJI[item.verdict] || '💬'));
-                        button.appendChild(el('span', 'hist-q', item.question || '(질문 없음)'));
-                        button.appendChild(el('span', 'hist-date', window.VeriFiveHistory.formatDate(item.created_at)));
+                        button.dataset.historyId = item.id;
+                        button.setAttribute('aria-label', question + ' · ' + verdict + ' · ' + date + ' · 저장된 답변 보기');
+
+                        const top = el('span', 'hist-card-top');
+                        top.appendChild(el('span', 'hist-verdict ' + (VERDICT_LABEL[item.verdict] ? item.verdict : ''), verdict));
+                        top.appendChild(el('time', 'hist-date', date));
+                        button.appendChild(top);
+
+                        const body = el('span', 'hist-question');
+                        body.appendChild(el('span', 'hist-q-mark', 'Q'));
+                        body.appendChild(el('span', 'hist-q', question));
+                        button.appendChild(body);
+
+                        const action = el('span', 'hist-action');
+                        action.appendChild(el('span', null, '저장된 답변·출처 보기'));
+                        action.appendChild(el('span', 'arrow', '→'));
+                        button.appendChild(action);
                         button.addEventListener('click', () => openHistory(item.id));
                         list.appendChild(button);
                     });
