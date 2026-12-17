@@ -62,6 +62,15 @@ class StaticWebIntegrationTest(unittest.TestCase):
         self.assertIn("저장된 답변·출처 보기", html)
         self.assertIn("button.addEventListener('click', () => openHistory(item.id))", html)
 
+    def test_comparison_ui_keeps_plain_llm_and_removes_unsupported_db_only(self):
+        html = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn("근거 없는 일반 LLM 답변도 함께 보기", html)
+        self.assertIn("compare: $('compare').checked", html)
+        self.assertNotIn("compareDb", html)
+        self.assertNotIn("compare_db", html)
+        self.assertNotIn("dbBox", html)
+        self.assertNotIn("data.db_only", html)
+
     def test_notebook_bootstrap_uses_github_instead_of_drive(self):
         integration = (TASK_ROOT / "followup" / "notebook_integration.py").read_text(encoding="utf-8")
         bootstrap = (TASK_ROOT / "VeriFive_2-2_통합실행.ipynb").read_text(encoding="utf-8")
