@@ -1,0 +1,32 @@
+{
+  "base_url": "https://awkward-product-ecosphere.ngrok-free.dev",
+  "cases": [
+    {
+      "file": "final_01_first.json",
+      "public_id": "01a28162-6e97-7b03-a4c8-f915c7f10c7b",
+      "turn_count": 1,
+      "is_followup": false,
+      "answer_match": true,
+      "sources_match": true,
+      "source_count": 3
+    },
+    {
+      "file": "final_02_followup.json",
+      "public_id": "01a28163-486a-7958-9b29-120f23d020f9",
+      "turn_count": 2,
+      "is_followup": true,
+      "answer_match": true,
+      "sources_match": true,
+      "source_count": 4
+    },
+    {
+      "file": "final_03_new_session.json",
+      "public_id": "01a28163-ce35-7dac-8cca-ae5b3b8b0fb7",
+      "turn_count": 1,
+      "is_followup": false,
+      "answer_match": true,
+      "sources_match": true,
+      "source_count": 3
+    }
+  ]
+}

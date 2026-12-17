@@ -1,0 +1,25 @@
+{
+  "environment": {
+    "browser": "Chrome",
+    "gpu": "NVIDIA L4",
+    "commit": "789418155ec45fab7a7fdbfefb8ffe9fcf3de5f5",
+    "model": "Qwen/Qwen2.5-14B-Instruct-AWQ"
+  },
+  "checks": {
+    "history_list_contains_three_new_records": true,
+    "first_detail_answer_sources_and_four_reference_snippets_visible": true,
+    "followup_detail_answer_and_four_sources_visible": true,
+    "detail_requests_use_history_api_only": true,
+    "detail_requests_do_not_call_ask_api": true,
+    "draft_and_current_session_survive_history_tab_switch": true,
+    "session_and_history_list_restore_after_reload": true,
+    "saved_detail_reopens_after_reload": true
+  },
+  "observed_session_id": "ae45a1ae-81e1-40d8-acc7-d854f2fdd09f",
+  "evidence_image": "ui-history-detail-l4.jpg",
+  "non_blocking_observations": [
+    "favicon.ico returned HTTP 404",
+    "The existing UI clears an unsubmitted textarea draft on full page reload; saved history restoration passed independently."
+  ],
+  "passed": true
+}

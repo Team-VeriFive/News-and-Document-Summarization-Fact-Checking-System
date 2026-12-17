@@ -1,0 +1,181 @@
+{
+  "started_at": "2026-12-17T00:24:14.744470+00:00",
+  "finished_at": "2026-12-17T00:24:57.417094+00:00",
+  "base_url": "https://awkward-product-ecosphere.ngrok-free.dev",
+  "request": {
+    "question": "그 회사의 최근 주가 전망도 알려줘.",
+    "session_id": "l4-history-20261217-a",
+    "compare": false,
+    "compare_db": false
+  },
+  "accepted": {
+    "job_id": "cf626f4c2cd1"
+  },
+  "job": {
+    "status": "done",
+    "percent": 100,
+    "stage": "완료",
+    "error": null,
+    "result": {
+      "question": "삼성전자의 최근 주가 전망은 무엇인가요?",
+      "answer": "증권가에서는 삼성전자 주가가 과도하게 조정되었다고 보고 있으며, 내년 메모리 가격 상승과 인공지능(AI) 수요 확대로 인해 실적 성장이 이어지고 배당수익률도 10%에 달할 것으로 전망했습니다. 하지만 골드만삭스는 2028년부터 메모리 가격 하락으로 인해 삼성전자의 수익성이 나빠질 수 있다고 목표주가를 하향 조정했습니다.[근거 1] [근거 2] [근거 4]",
+      "answer_lines": [
+        {
+          "text": "증권가에서는 삼성전자 주가가 과도하게 조정되었다고 보고 있으며, 내년 메모리 가격 상승과 인공지능(AI) 수요 확대로 인해 실적 성장이 이어지고 배당수익률도 10%에 달할 것으로 전망했습니다. 하지만 골드만삭스는 2028년부터 메모리 가격 하락으로 인해 삼성전자의 수익성이 나빠질 수 있다고 목표주가를 하향 조정했습니다.",
+          "cites": [
+            1,
+            2,
+            4
+          ]
+        }
+      ],
+      "insufficient": false,
+      "insufficient_reason": "",
+      "sources": [
+        {
+          "number": 1,
+          "title": "\"주가 54% 빠졌는데 배당이 10%?\"…증권가 주목한 '이 종목'",
+          "press": "한국경제",
+          "published_at": "2026-12-16 07:50",
+          "url": "https://n.news.naver.com/article/015/0005366208",
+          "snippets": [
+            "삼성전자 지금이 기회?…\"주가 54% 빠졌지만 배당수익률은 10%\"\nKB증권은 16일 삼성전자에 대해 최근 주가 급락이 견조한 메모리 수요와 공급 부족을 고려하면 과도한 조정이라고 분석했다. 내년 메모리 가격 상승과 인공지능(AI) 수요 확대에 힘입어 실적 성장이 이어지고 배당수익률도 10%에 달할 것으로 전망했다. 성장성과 고배당 매력을 겸비한 만큼 주가 재평가가 필요한 시점이라는 진단이다…"
+          ]
+        },
+        {
+          "number": 2,
+          "title": "고점서 반토막 난 삼성전자, 배당수익률 10% 넘본다",
+          "press": "파이낸셜뉴스",
+          "published_at": "2026-12-16 07:26",
+          "url": "https://n.news.naver.com/article/014/0005619824",
+          "snippets": [
+            "KB증권 \"미국 고배당주보다 높아...주가 조정 과도\"\n삼성전자 주가가 고점 대비 절반 이하로 떨어지면서 내년 배당수익률이 10%에 달할 수 있다는 분석이 나왔다.\n김동원 KB증권 리서치본부장은 16일 \"내년 삼성전자의 배당성향을 25%로 가정할 경우 현 주가 기준 배당수익률은 10%에 이를 전망\"이라며 \"미국 대형주에서도 찾아보기 어려운 수준\"이라고 말했다.\n미국 스탠더드앤드푸어스(S&P)…"
+          ]
+        },
+        {
+          "number": 3,
+          "title": "삼성전자·SK하이닉스, 주주환원 경쟁 불붙었다…\"연말까지 주가 버팀목\"",
+          "press": "파이낸셜뉴스",
+          "published_at": "2026-08-24 09:08",
+          "url": "https://n.news.naver.com/article/014/0005565261",
+          "snippets": [
+            "삼성전자와 SK하이닉스가 이달 주주환원 정책을 연이어 발표한 가운데 두 기업 간 주주환원 경쟁을 통한 주가 상승세가 지속될 것으로 전망된다는 증권가 분석이 나왔다.\n손인준 유진투자증권 연구원은 24일 \"삼성전자는 지난 21일 이사회에서 올해 총 90~110조원의 주주환원 계획을 공개했다\"며 \"올해 3·4분기 기준 약 30조원의 특별 현금배당을 10월 이사회에서 확정하고, 잔여 60~80조원의…"
+          ]
+        },
+        {
+          "number": 4,
+          "title": "골드만삭스, 삼전닉스 목표주가 하향 … “2028년 메모리 가격 하락”",
+          "press": "조선비즈",
+          "published_at": "2026-11-23 19:54",
+          "url": "https://n.news.naver.com/article/366/0001206782",
+          "snippets": [
+            "글로벌 IB, 삼전닉스 목표주가 연일 낮춰\n글로벌 투자은행(IB)들이 삼성전자와 SK하이닉스 목표주가를 잇따라 하향 조정하고 있다. 인공지능(AI) 수요에 힘입어 메모리 반도체 호황이 이어지겠지만, 2028년부터 공급 증가로 가격이 하락하면서 양사의 수익성이 나빠질 수 있다는 이유에서다.\n글로벌 투자은행(IB)인 골드만삭스는 22일(현지시각) 발간한 보고서에서 삼성전자의 목표주가를 기존 50…"
+          ]
+        }
+      ],
+      "source_count": 4,
+      "chunk_count": 4,
+      "keywords": [
+        "삼성전자",
+        "주가",
+        "전망",
+        "최근",
+        "분석"
+      ],
+      "queries": [
+        "삼성전자 주가 전망",
+        "삼성전자 최근 주가",
+        "삼성전자 주가 분석"
+      ],
+      "related_found": 3,
+      "validation": {
+        "ok": true,
+        "errors": [],
+        "checked_lines": 1
+      },
+      "generation_ms": 12353.75,
+      "total_ms": 40420.2,
+      "model": "Qwen/Qwen2.5-14B-Instruct-AWQ",
+      "truncated": false,
+      "plain_answer": null,
+      "original_question": "그 회사의 최근 주가 전망도 알려줘.",
+      "search_query": "삼성전자의 최근 주가 전망은 무엇인가요?",
+      "needs_clarification": false,
+      "conversation": {
+        "original_question": "그 회사의 최근 주가 전망도 알려줘.",
+        "search_query": "삼성전자의 최근 주가 전망은 무엇인가요?",
+        "is_followup": true,
+        "used_fallback": false,
+        "needs_clarification": false,
+        "note": "재작성 완료",
+        "turn_count": 2
+      },
+      "claim_verdict": null
+    },
+    "compare_db": false
+  },
+  "monitoring_summary": {
+    "request_count": 2,
+    "success_count": 2,
+    "error_count": 0,
+    "error_rate": 0.0,
+    "active_count": 0,
+    "total_ms": {
+      "avg": 48301.65,
+      "p50": 40420.2,
+      "p95": 56183.1,
+      "max": 56183.1
+    },
+    "generation_ms": {
+      "avg": 10754.41,
+      "p50": 9155.07,
+      "p95": 12353.75,
+      "max": 12353.75
+    },
+    "retrieval_ms": {
+      "avg": 15090.874,
+      "p50": 5073.739,
+      "p95": 25108.008,
+      "max": 25108.008
+    },
+    "error_types": {},
+    "generated_at": "2026-12-17T00:24:57.561634+00:00",
+    "storage": {
+      "backend": "Neon evaluation.service_metrics",
+      "ready": true,
+      "error_type": null
+    }
+  },
+  "monitoring_recent": [
+    {
+      "job_id": "cf626f4c2cd1",
+      "status": "done",
+      "started_at": "2026-12-17T00:24:14.916455+00:00",
+      "finished_at": "2026-12-17T00:24:57.296216+00:00",
+      "total_ms": 40420.2,
+      "generation_ms": 12353.75,
+      "retrieval_ms": 5073.739,
+      "model": "Qwen/Qwen2.5-14B-Instruct-AWQ",
+      "source_count": 4,
+      "insufficient": false,
+      "is_followup": true,
+      "error_stage": null,
+      "error_type": null
+    },
+    {
+      "job_id": "d1e71938d85f",
+      "status": "done",
+      "started_at": "2026-12-17T00:23:02.883903+00:00",
+      "finished_at": "2026-12-17T00:24:01.537525+00:00",
+      "total_ms": 56183.1,
+      "generation_ms": 9155.07,
+      "retrieval_ms": 25108.008,
+      "model": "Qwen/Qwen2.5-14B-Instruct-AWQ",
+      "source_count": 3,
+      "insufficient": false,
+      "is_followup": false,
+      "error_stage": null,
+      "error_type": null
+    }
+  ]
+}
