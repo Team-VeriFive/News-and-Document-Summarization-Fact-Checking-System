@@ -1,0 +1,233 @@
+{
+  "started_at": "2026-12-17T08:34:20.727054+00:00",
+  "finished_at": "2026-12-17T08:34:46.194772+00:00",
+  "base_url": "https://awkward-product-ecosphere.ngrok-free.dev",
+  "request": {
+    "question": "그 회사의 최근 주가 전망도 알려줘.",
+    "session_id": "l4-final-20261217-f",
+    "compare": false,
+    "compare_db": false
+  },
+  "accepted": {
+    "job_id": "1fc21a02681b"
+  },
+  "job": {
+    "status": "done",
+    "percent": 100,
+    "stage": "완료",
+    "error": null,
+    "result": {
+      "question": "그 회사의 최근 주가 전망도 알려줘.",
+      "answer": "수집한 기사에서는 해당 회사의 최근 주가 전망이 확인되지 않아 사실로 단정할 수 없습니다. [근거 1] [근거 2] [근거 3] [근거 4]",
+      "answer_lines": [
+        {
+          "text": "수집한 기사에서는 해당 회사의 최근 주가 전망이 확인되지 않아 사실로 단정할 수 없습니다.",
+          "cites": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ],
+      "insufficient": false,
+      "insufficient_reason": "",
+      "sources": [
+        {
+          "number": 1,
+          "title": "2026년 2월 최근 경제동향",
+          "press": "조성중 경제분석과장",
+          "published_at": "2026-02-13 00:00",
+          "url": "https://www.korea.kr/briefing/policyBriefingView.do?newsId=156744755",
+          "snippets": [
+            "게 올해는 소폭의 플러스가 예상이 된다, 그래서 부진이 완화되는 모습을 보일 것으로 본다, 라는 것은 저희와 KDI와 크게, 큰 틀에서는 관점이 같은 것 같고요.\n그래서 저희가 1월에 전망치를 냈습니다만 저희는 6개월에 한 번 정도 전망을 내기 때문에 그 전에 특별한 상황 변화가 없는 한 전망치를 공식적으로 수정하지는 않는다는 말씀을 드리겠습니다.\n<답변> (사회자) 혹시 추가 질의 없으시면…"
+          ]
+        },
+        {
+          "number": 2,
+          "title": "삼성전자, 올해 '주주환원 100조원' 넘는다고?…증권가 전망 살펴보니 [주가동향]",
+          "press": "조세일보",
+          "published_at": "2026-12-17 10:21",
+          "url": "https://n.news.naver.com/article/123/0002396371",
+          "snippets": [
+            "[알림] 본 기사는 해당 증권사의 분석보고서를 토대로 정보 제공 차원으로 작성된 것입니다. 따라서 투자시 투자자 자신의 판단과 책임하에 최종결정을 하시기 바라며 어떠한 경우에도 투자자의 주식투자의 결과에 대한 법적 책임소재의 증빙자료로 사용될 수 없습니다."
+          ]
+        },
+        {
+          "number": 3,
+          "title": "3분기 외국인직접투자 동향",
+          "press": "김정예 투자유치과장",
+          "published_at": "2026-10-07 00:00",
+          "url": "https://www.korea.kr/briefing/policyBriefingView.do?newsId=156784539",
+          "snippets": [
+            "그래서 통해서 들어오기 때문에 이쪽에 증가한 측면이 있다고 봐주시면 되겠습니다.\n<답변> 저희가 기업명을 말씀드리기는, 어쨌든 기업 영업에 관련된 상황이라서 저희가 기업명을 말씀드리기는 어렵습니다. 양해해 주시면 좋겠습니다."
+          ]
+        },
+        {
+          "number": 4,
+          "title": "KDI 경제전망(2026. 하반기)",
+          "press": "김미루 KDI 거시·금융정책연구부장, 김지연 KDI 경제전망실 전망총괄",
+          "published_at": "2026-11-18 00:00",
+          "url": "https://www.korea.kr/briefing/policyBriefingView.do?newsId=156789757",
+          "snippets": [
+            "설명을 드릴 예정이라서 잘 들어주시고 그 뒤에 제가 또 말씀드리겠습니다. 부탁드립니다."
+          ]
+        }
+      ],
+      "source_count": 4,
+      "chunk_count": 4,
+      "keywords": [
+        "该公司",
+        "最近",
+        "主股价",
+        "公司",
+        "主股价前"
+      ],
+      "queries": [
+        "该公司 最近 主股价",
+        "公司 最近 主股价前",
+        "公司 主股价 最近"
+      ],
+      "related_found": 0,
+      "validation": {
+        "ok": true,
+        "errors": [],
+        "checked_lines": 1
+      },
+      "generation_ms": 4598.01,
+      "total_ms": 20711.5,
+      "model": "Qwen/Qwen2.5-14B-Instruct-AWQ",
+      "truncated": false,
+      "plain_answer": null,
+      "original_question": "그 회사의 최근 주가 전망도 알려줘.",
+      "search_query": "그 회사의 최근 주가 전망도 알려줘.",
+      "needs_clarification": false,
+      "conversation": {
+        "original_question": "그 회사의 최근 주가 전망도 알려줘.",
+        "search_query": "그 회사의 최근 주가 전망도 알려줘.",
+        "is_followup": false,
+        "used_fallback": false,
+        "needs_clarification": false,
+        "note": "이력 없음 — 원문 통과",
+        "turn_count": 1
+      },
+      "claim_verdict": {
+        "verdict": "INSUFFICIENT",
+        "emoji": "🔺",
+        "label": "근거 부족"
+      }
+    },
+    "compare_db": false
+  },
+  "monitoring_summary": {
+    "request_count": 5,
+    "success_count": 3,
+    "error_count": 2,
+    "error_rate": 40.0,
+    "active_count": 0,
+    "total_ms": {
+      "avg": 32777.6,
+      "p50": 36620.0,
+      "p95": 41001.3,
+      "max": 41001.3
+    },
+    "generation_ms": {
+      "avg": 5521.033,
+      "p50": 5735.52,
+      "p95": 6229.57,
+      "max": 6229.57
+    },
+    "retrieval_ms": {
+      "avg": 8386.765,
+      "p50": 5343.233,
+      "p95": 30883.859,
+      "max": 30883.859
+    },
+    "error_types": {
+      "TypeError": 2
+    },
+    "generated_at": "2026-12-17T08:34:46.441233+00:00",
+    "storage": {
+      "backend": "Neon evaluation.service_metrics",
+      "ready": true,
+      "error_type": null
+    }
+  },
+  "monitoring_recent": [
+    {
+      "job_id": "1fc21a02681b",
+      "status": "done",
+      "started_at": "2026-12-17T08:34:21.179224+00:00",
+      "finished_at": "2026-12-17T08:34:43.957000+00:00",
+      "total_ms": 20711.5,
+      "generation_ms": 4598.01,
+      "retrieval_ms": 5343.233,
+      "model": "Qwen/Qwen2.5-14B-Instruct-AWQ",
+      "source_count": 4,
+      "insufficient": false,
+      "is_followup": false,
+      "error_stage": null,
+      "error_type": null
+    },
+    {
+      "job_id": "d821909273e5",
+      "status": "done",
+      "started_at": "2026-12-17T08:33:18.000695+00:00",
+      "finished_at": "2026-12-17T08:34:01.121267+00:00",
+      "total_ms": 41001.3,
+      "generation_ms": 6229.57,
+      "retrieval_ms": 5706.677,
+      "model": "Qwen/Qwen2.5-14B-Instruct-AWQ",
+      "source_count": 4,
+      "insufficient": false,
+      "is_followup": true,
+      "error_stage": null,
+      "error_type": null
+    },
+    {
+      "job_id": "08fcb315bfcd",
+      "status": "done",
+      "started_at": "2026-12-17T08:25:45.637427+00:00",
+      "finished_at": "2026-12-17T08:26:24.760606+00:00",
+      "total_ms": 36620.0,
+      "generation_ms": 5735.52,
+      "retrieval_ms": 30883.859,
+      "model": "Qwen/Qwen2.5-14B-Instruct-AWQ",
+      "source_count": 3,
+      "insufficient": false,
+      "is_followup": false,
+      "error_stage": null,
+      "error_type": null
+    },
+    {
+      "job_id": "634a46b0ca7d",
+      "status": "error",
+      "started_at": "2026-12-17T08:16:20.890336+00:00",
+      "finished_at": "2026-12-17T08:16:20.893494+00:00",
+      "total_ms": null,
+      "generation_ms": null,
+      "retrieval_ms": 0.031,
+      "model": null,
+      "source_count": null,
+      "insufficient": null,
+      "is_followup": null,
+      "error_stage": "관련 구절 검색 중",
+      "error_type": "TypeError"
+    },
+    {
+      "job_id": "eaf556c4808c",
+      "status": "error",
+      "started_at": "2026-12-17T07:42:23.715180+00:00",
+      "finished_at": "2026-12-17T07:42:43.962916+00:00",
+      "total_ms": null,
+      "generation_ms": null,
+      "retrieval_ms": 0.026,
+      "model": null,
+      "source_count": null,
+      "insufficient": null,
+      "is_followup": null,
+      "error_stage": "관련 구절 검색 중",
+      "error_type": "TypeError"
+    }
+  ]
+}

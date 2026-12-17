@@ -1,0 +1,57 @@
+[
+  {
+    "job_id": "eaf556c4808c",
+    "status": "error",
+    "total_ms": null,
+    "generation_ms": null,
+    "retrieval_ms": 0.026,
+    "source_count": null,
+    "is_followup": null,
+    "error_stage": "관련 구절 검색 중",
+    "error_type": "TypeError"
+  },
+  {
+    "job_id": "634a46b0ca7d",
+    "status": "error",
+    "total_ms": null,
+    "generation_ms": null,
+    "retrieval_ms": 0.031,
+    "source_count": null,
+    "is_followup": null,
+    "error_stage": "관련 구절 검색 중",
+    "error_type": "TypeError"
+  },
+  {
+    "job_id": "08fcb315bfcd",
+    "status": "done",
+    "total_ms": 36620.0,
+    "generation_ms": 5735.52,
+    "retrieval_ms": 30883.859,
+    "source_count": 3,
+    "is_followup": false,
+    "error_stage": null,
+    "error_type": null
+  },
+  {
+    "job_id": "d821909273e5",
+    "status": "done",
+    "total_ms": 41001.3,
+    "generation_ms": 6229.57,
+    "retrieval_ms": 5706.677,
+    "source_count": 4,
+    "is_followup": true,
+    "error_stage": null,
+    "error_type": null
+  },
+  {
+    "job_id": "1fc21a02681b",
+    "status": "done",
+    "total_ms": 20711.5,
+    "generation_ms": 4598.01,
+    "retrieval_ms": 5343.233,
+    "source_count": 4,
+    "is_followup": false,
+    "error_stage": null,
+    "error_type": null
+  }
+]

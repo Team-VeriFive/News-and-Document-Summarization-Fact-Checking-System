@@ -121,6 +121,27 @@ class SearchDBRerankerTests(unittest.TestCase):
         self.assertEqual(result[0]["rerank_score"], 0.4)
         self.assertEqual(result[0]["rank"], 1)
 
+    def test_latest_evidence_search_query_only_contract_is_supported(self):
+        calls = []
+        candidates = [
+            {"chunk_id": "article", "text": "기사 근거", "score": 0.9},
+            {"chunk_id": "briefing", "text": "브리핑 근거", "score": 0.8},
+        ]
+
+        class EvidenceSearchManager:
+            def search(self, query):
+                calls.append(query)
+                return candidates
+
+        adapter = SearchDBReranker(
+            EvidenceSearchManager(),
+            CrossEncoderReranker(model=FakeCrossEncoder([0.1, 0.9])),
+            candidate_k=100,
+        )
+        result = adapter.search("삼성전자 전망")
+        self.assertEqual(calls, ["삼성전자 전망"])
+        self.assertEqual([row["chunk_id"] for row in result], ["briefing", "article"])
+
     def test_adapter_empty_candidates_do_not_call_model(self):
         model = FakeCrossEncoder([])
         adapter = SearchDBReranker(

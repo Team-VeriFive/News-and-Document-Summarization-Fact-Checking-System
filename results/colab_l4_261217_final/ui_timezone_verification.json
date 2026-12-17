@@ -1,0 +1,28 @@
+{
+  "browser": "실제 Chrome (Kimi WebBridge)",
+  "runtime": "Google Colab NVIDIA L4",
+  "base_url": "https://awkward-product-ecosphere.ngrok-free.dev/monitoring",
+  "commit": "94e4820",
+  "header": "완료 시각(UTC+9)",
+  "storage_timezone_changed": false,
+  "display_timezone": "Asia/Seoul",
+  "samples": [
+    {
+      "job_id": "08fcb315bfcd",
+      "previous_utc_display": "2026-12-17 08:26:24",
+      "displayed": "2026-12-17 17:26:24"
+    },
+    {
+      "job_id": "d821909273e5",
+      "previous_utc_display": "2026-12-17 08:34:01",
+      "displayed": "2026-12-17 17:34:01"
+    },
+    {
+      "job_id": "1fc21a02681b",
+      "previous_utc_display": "2026-12-17 08:34:43",
+      "displayed": "2026-12-17 17:34:43"
+    }
+  ],
+  "screenshot": "ui-monitoring-kst-l4.jpg",
+  "passed": true
+}

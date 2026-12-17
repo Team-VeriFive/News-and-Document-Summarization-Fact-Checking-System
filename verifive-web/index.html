@@ -312,10 +312,7 @@
 
                         <div class="submit-row">
                             <label class="check">
-                                <input id="compare" type="checkbox" >RAG를 사용하지 않은 답변
-                            </label>
-                            <label class="check">
-                                <input id="compareDb" type="checkbox" >RAG를 사용한 답변
+                                <input id="compare" type="checkbox">근거 없는 일반 LLM 답변도 함께 보기
                             </label>
                             <button class="primary" id="generateButton" type="submit">➤ 근거 수집 및 답변 생성</button>
                         </div>
@@ -399,14 +396,8 @@
                 <div id="answerBox" class="answer-box"></div>
                 <div id="checkErrors" class="notice warn" hidden></div>
 
-                <div id="dbBox" hidden style="margin-top: 20px;">
-                    <h3>RAG 를 사용한 답변(DB에 없으면 실시간 답변만 생성)</h3>
-                    <div class="answer-box"><p id="dbText" class="pre" style="margin:0"></p></div>
-                    <p id="dbMeta" class="src-meta"></p>
-                </div>
-
                 <div id="plainBox" hidden style="margin-top: 20px;">
-                    <h3>RAG 를 사용하지 않은 답변</h3>
+                    <h3>근거 없는 일반 LLM 답변</h3>
                     <div class="answer-box"><p id="plainText" class="pre" style="margin:0"></p></div>
                 </div>
 
@@ -449,14 +440,16 @@
                     items.forEach(item => {
                         const question = item.question || '(질문 없음)';
                         const date = window.VeriFiveHistory.formatDate(item.created_at);
-                        const verdict = VERDICT_LABEL[item.verdict] || 'Q&A';
+                        const verdict = VERDICT_LABEL[item.verdict] || '';
                         const button = el('button', 'hist-item');
                         button.type = 'button';
                         button.dataset.historyId = item.id;
-                        button.setAttribute('aria-label', question + ' · ' + verdict + ' · ' + date + ' · 저장된 답변 보기');
+                        button.setAttribute('aria-label', [question, verdict, date, '저장된 답변 보기'].filter(Boolean).join(' · '));
 
                         const top = el('span', 'hist-card-top');
-                        top.appendChild(el('span', 'hist-verdict ' + (VERDICT_LABEL[item.verdict] ? item.verdict : ''), verdict));
+                        if (verdict) {
+                            top.appendChild(el('span', 'hist-verdict ' + item.verdict, verdict));
+                        }
                         top.appendChild(el('time', 'hist-date', date));
                         button.appendChild(top);
 
@@ -650,20 +643,9 @@
                 ce.hidden = data.insufficient || !errs.length;
                 if (!ce.hidden) ce.textContent = '⚠ 자동 검사 경고: ' + errs.join(' / ');
 
-                // RAG 를 사용하지않은 답변
+                // 선택 시 근거 없는 일반 LLM 답변도 함께 표시
                 $('plainBox').hidden = !data.plain_answer;
                 if (data.plain_answer) $('plainText').textContent = data.plain_answer;
-
-                // RAG 를 사용한 답변
-                $('dbBox').hidden = !data.db_only;
-                if (data.db_only) {
-                    $('dbText').textContent = data.db_only.answer;
-                    $('dbMeta').textContent = data.db_only.insufficient
-                        ? data.db_only.insufficient_reason
-                        : data.db_only.sources.map(s =>
-                            '[근거 ' + s.number + '] ' + (s.published_at || '날짜 미확인') + ' ' + (s.press || '') + ' · ' + s.title
-                        ).join('  /  ');
-                }
 
                 // 출처 목록
                 const list = $('sourceList');
@@ -721,7 +703,6 @@
                         body: JSON.stringify({
                             question: question,
                             compare: $('compare').checked,
-                            compare_db: $('compareDb').checked,
                             session_id: window.VeriFiveConversation.getSessionId(),
                         })
                     });

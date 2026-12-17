@@ -1,0 +1,91 @@
+{
+  "question": "삼성전자의 HBM 공급 확대 소식을 알려줘.",
+  "result": {
+    "model": "Qwen/Qwen2.5-14B-Instruct-AWQ",
+    "answer": "삼성전자가 HBM 공급 확대를 통해 경쟁력을 회복하고 있으며, 내년 TSV 생산능력을 56% 확대할 계획입니다. [근거 1]",
+    "queries": [
+      "삼성전자 HBM 공급",
+      "삼성전자 HBM 확대",
+      "삼성전자 공급 확대"
+    ],
+    "sources": [
+      {
+        "url": "https://n.news.naver.com/article/008/0005454989",
+        "press": "머니투데이",
+        "title": "HBM 반격 나선 삼성..내년 1위 정조준",
+        "number": 1,
+        "snippets": [
+          "3분기 점유율 35%…SK하이닉스와 격차 9%p로 좁혀\n내년 TSV 생산능력 56% 확대…HBM4E 선점 경쟁삼성전자가 HBM(고대역폭메모리) 시장에서 SK하이닉스와의 점유율 격차를 좁히며 바짝 추격하고 있다. HBM4 공급 확대를 통해 경쟁력을 회복한데 이어 대규모 증설과 차세대 HBM4E(7세대 HBM) 초기 물량 확보로 시장 주도권 경쟁에 속도를 낼 전망이다.\n14일 시장조사업체 카운터…",
+          "기술 경쟁력에 이어 생산능력에서도 삼성전자의 역전이 점쳐진다. 시장조사업체 추산에 따르면 삼성전자의 HBM용 TSV(실리콘관통전극) 공정 생산능력은 웨이퍼 기준 올해 말 월 18만장에서 내년 말 28만장으로 56%가량 늘어날 것으로 예상된다. 같은 기간 20만장에서 26만장(증설률 30%)으로 확대되는 SK하이닉스의 생산능력을 웃도는 규모다. 공정 수율과 적층 단수에 따라 실제 출하량에는 차…"
+        ],
+        "published_at": "2026-12-14 14:54"
+      },
+      {
+        "url": "https://n.news.naver.com/article/031/0001084729",
+        "press": "아이뉴스24",
+        "title": "삼성전자, 美 반도체 공장에 최대 130조원 추가 투자",
+        "number": 2,
+        "snippets": [
+          "SK하이닉스는 TSMC와 협력해 차세대 HBM용 베이스 다이를 개발하고 있지만, 삼성전자는 자체 파운드리에서 이를 생산할 수 있다. 메모리와 로직 반도체 생산부터 패키징까지 한 번에 제공할 수 있다는 점이 삼성전자만의 강점이다.\n미국 빅테크 기업들의 반도체 공급망 다변화 움직임도 삼성전자에 기회가 될 수 있다. AI 반도체 수요가 급증하면서 첨단 반도체 위탁생산 물량이 TSMC에 집중되고 있…"
+        ],
+        "published_at": "2026-12-17 06:46"
+      },
+      {
+        "url": "https://www.korea.kr/briefing/policyBriefingView.do?newsId=156761993",
+        "press": "김민석 국무총리",
+        "title": "국조실 고용식약정책관실 현안",
+        "number": 3,
+        "snippets": [
+          "삼성전자의 이러한 손실은 대한민국 경제에 큰 부담과 충격을 초래할 것입니다. 무엇보다 우려되는 것은 글로벌 AI 반도체 전쟁에서 대한민국이 어렵게 확보한 전략적 우위를 경쟁국들에 통째로 내어 주게 된다는 점입니다.\n삼성전자는 올해 2월 세계 최초 HBM4 양산에 성공하였고, 그동안 적자였던 파운드리 부분도 글로벌 빅테크 기업과 계약을 체결하는 등 반도체 경쟁에서 중요한 전환점을 마련하였습니다…"
+        ],
+        "published_at": "2026-05-17 00:00"
+      }
+    ],
+    "keywords": [
+      "삼성전자",
+      "HBM",
+      "공급",
+      "확대"
+    ],
+    "question": "삼성전자의 HBM 공급 확대 소식을 알려줘.",
+    "total_ms": 36620.0,
+    "truncated": false,
+    "validation": {
+      "ok": true,
+      "errors": [],
+      "checked_lines": 1
+    },
+    "chunk_count": 4,
+    "answer_lines": [
+      {
+        "text": "삼성전자가 HBM 공급 확대를 통해 경쟁력을 회복하고 있으며, 내년 TSV 생산능력을 56% 확대할 계획입니다.",
+        "cites": [
+          1
+        ]
+      }
+    ],
+    "conversation": {
+      "note": "이력 없음 — 원문 통과",
+      "turn_count": 1,
+      "is_followup": false,
+      "search_query": "삼성전자의 HBM 공급 확대 소식을 알려줘.",
+      "used_fallback": false,
+      "original_question": "삼성전자의 HBM 공급 확대 소식을 알려줘.",
+      "needs_clarification": false
+    },
+    "insufficient": false,
+    "plain_answer": null,
+    "search_query": "삼성전자의 HBM 공급 확대 소식을 알려줘.",
+    "source_count": 3,
+    "claim_verdict": {
+      "emoji": "⭕",
+      "label": "사실",
+      "verdict": "TRUE"
+    },
+    "generation_ms": 5735.52,
+    "related_found": 3,
+    "original_question": "삼성전자의 HBM 공급 확대 소식을 알려줘.",
+    "insufficient_reason": "",
+    "needs_clarification": false
+  }
+}
