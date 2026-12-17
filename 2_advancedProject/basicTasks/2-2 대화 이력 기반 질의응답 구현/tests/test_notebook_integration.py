@@ -69,6 +69,7 @@ class NotebookIntegrationTest(unittest.TestCase):
         )
         source = "".join(environment["source"])
         self.assertIn("os.environ[_secret_name] = userdata.get(_secret_name)", source)
+        self.assertNotIn('drive.mount("/content/drive")', source)
         self.assertNotIn('SECRETS_DIR = "/content/drive/MyDrive/secrets"', source)
         self.assertNotIn("load_dotenv(ENV_PATH", source)
         self.assertNotIn("VERIFIVE_COLAB_SECRETS_ENV", json.dumps(self.notebook, ensure_ascii=False))

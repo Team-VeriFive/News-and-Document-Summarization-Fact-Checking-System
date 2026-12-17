@@ -20,6 +20,12 @@ def integrate_environment_cell(source: str) -> str:
     """원본의 Drive .env 의존성을 Colab 보안 비밀 주입으로 바꾼다."""
     if COLAB_ENV_MARKER in source:
         return source
+    source = _replace_once(
+        source,
+        'drive.mount("/content/drive")\n',
+        '# Colab 보안 비밀을 사용하므로 Drive 마운트는 생략합니다.\n',
+        "Drive 마운트 생략",
+    )
     old = '''SECRETS_DIR = "/content/drive/MyDrive/secrets"
 ENV_PATH = next(
     (os.path.join(SECRETS_DIR, n) for n in [".env", ".env.example"]
