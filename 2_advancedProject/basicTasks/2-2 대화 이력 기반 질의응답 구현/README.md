@@ -73,7 +73,7 @@ python -m unittest discover -s tests -v
 node --test tests/test_conversation_session.js tests/test_history.js
 ```
 
-2026-12-17 최신 main 기준 작업본에서 Python 43개와 JavaScript 10개 테스트가 통과했습니다. 재정렬 23개와 모니터링 7개 회귀 테스트를 포함한 PR 전체 검증은 Python 73개·JavaScript 10개, 총 83개입니다. 기록 조회 JavaScript 테스트에는 임시 로컬 HTTP 서버를 통한 실제 GET 요청·응답 검증도 포함됩니다. Python 단위 테스트는 가짜 LLM을 사용하므로 GPU, 모델 다운로드, 외부 API가 필요 없습니다. 실제 모델 성능이나 최종 서비스 검증을 대신하지 않습니다.
+2026-12-17 최신 main 기준 작업본에서 Python 43개와 JavaScript 10개 테스트가 통과했습니다. 재정렬 24개와 모니터링 7개 회귀 테스트를 포함한 PR 전체 검증은 Python 74개·JavaScript 10개, 총 84개입니다. 기록 조회 JavaScript 테스트에는 임시 로컬 HTTP 서버를 통한 실제 GET 요청·응답 검증도 포함됩니다. Python 단위 테스트는 가짜 LLM을 사용하므로 GPU, 모델 다운로드, 외부 API가 필요 없습니다. 실제 모델 성능이나 최종 서비스 검증을 대신하지 않습니다.
 
 ## 저수준 사용법
 

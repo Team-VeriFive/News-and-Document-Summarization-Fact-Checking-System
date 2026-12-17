@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import math
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -153,7 +154,7 @@ class CrossEncoderReranker:
 
 
 class SearchDBReranker:
-    """기존 ``search_db`` 호출 계약을 유지하는 재정렬 어댑터."""
+    """pgvector 검색기와 최신 ``search(query)`` 검색기를 지원하는 재정렬 어댑터."""
 
     def __init__(
         self,
@@ -169,6 +170,8 @@ class SearchDBReranker:
             raise TypeError(
                 "search_backend는 search_db/search 메서드나 호출 가능한 객체여야 합니다."
             )
+        parameters = tuple(inspect.signature(self._search_db).parameters)
+        self._query_only = search_db is None and parameters == ("query",)
         self.reranker = reranker
         self.candidate_k = _positive_int("candidate_k", candidate_k)
 
@@ -191,12 +194,17 @@ class SearchDBReranker:
     ) -> list[dict[str, Any]]:
         query = _validate_query(query)
         top_k = _positive_int("top_k", top_k)
-        if self.candidate_k < top_k:
-            raise ValueError("candidate_k는 top_k보다 크거나 같아야 합니다.")
-        candidates = self._search_db(
-            query=query,
-            article_ids=article_ids,
-            top_k=self.candidate_k,
-            min_score=min_score,
-        )
+        if self._query_only:
+            # 최신 EvidenceSearchManager는 기사·브리핑 후보를 자체 설정으로 조합한다.
+            # 지원하지 않는 필터 인자를 억지로 넘기지 않고 그 결과를 재정렬한다.
+            candidates = self._search_db(query)
+        else:
+            if self.candidate_k < top_k:
+                raise ValueError("candidate_k는 top_k보다 크거나 같아야 합니다.")
+            candidates = self._search_db(
+                query=query,
+                article_ids=article_ids,
+                top_k=self.candidate_k,
+                min_score=min_score,
+            )
         return self.reranker.rerank(query, candidates, top_k=top_k)

@@ -20,7 +20,7 @@
 - Colab 한 셀 실행기: `VeriFive_도전2_재정렬평가.ipynb`
 - 자동 테스트: `tests/`
 
-`SearchDBReranker`는 현재 `search()`를 기본 지원하며 예전 `search_db()` 호출도 같은 동작으로 유지합니다. 최신 팀 main 기준 23개 자동 테스트가 통과했습니다. 실제 모델·Neon·GPU 결과는 아래 실행 기록과 구분합니다.
+`SearchDBReranker`는 기존 pgvector `search()`/`search_db()`뿐 아니라 기사·브리핑을 조합하는 최신 `EvidenceSearchManager.search(query)`도 지원합니다. 후자는 자체 설정으로 만든 결합 후보를 재정렬하며, 지원하지 않는 `article_ids` 등의 인자를 전달하지 않습니다. 최신 팀 main 기준 24개 자동 테스트가 통과했습니다. 실제 모델·Neon·GPU 결과는 아래 실행 기록과 구분합니다.
 
 ### 참고 기록 — 2026-12-10 Colab T4, 16문항
 
