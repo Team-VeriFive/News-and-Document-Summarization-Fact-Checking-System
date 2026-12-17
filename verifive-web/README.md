@@ -72,7 +72,7 @@ gcloud run services update verifive-web --region=asia-northeast3 --update-env-va
 - `POST /api/conversation/reset`: 서버에 저장된 해당 세션의 대화 이력 삭제 API로 HTTPS 전달
 - `/healthz`: 웹 서버 상태 확인
 - `GET /api/history`, `GET /api/history/{public_id}`: 저장된 Q&A 목록·상세 조회
-- 대화기록은 질문·판정·날짜·상세 보기 동작을 카드로 표시하며, 데스크톱 두 열과 모바일 한 열에 대응합니다. 상세를 열 때는 새 질문 생성 없이 저장된 답변과 출처만 사용합니다.
+- 대화기록은 질문·날짜·상세 보기 동작을 카드로 표시하며, 팩트체크 판정값이 실제로 있는 기록에만 `사실·사실 아님·근거 부족` 배지를 추가합니다. 판정값이 없다고 별도의 `Q&A` 판정 배지를 만들지는 않습니다. 데스크톱 두 열과 모바일 한 열에 대응하며, 상세를 열 때는 새 질문 생성 없이 저장된 답변과 출처만 사용합니다.
 - `/api/db/freeze`, `/docs` 등은 웹 컨테이너에서 전달하지 않습니다. Colab의 직접 ngrok 주소에서는 기존 API가 그대로 노출됩니다.
 - 기존 FastAPI에 인증이 없어 직접 ngrok URL에 대한 접근 제한이 별도로 필요합니다. 외부 공개 전 사용자 인증, API 접근 제어 및 요청 제한을 구성해야 합니다. 이 초기 이미지는 팀 내부 테스트용입니다.
 - Cloud Run의 기본 HTTPS는 Google이 처리하고, Nginx→ngrok 연결은 인증서를 검증합니다. 로컬 접속은 HTTP입니다.

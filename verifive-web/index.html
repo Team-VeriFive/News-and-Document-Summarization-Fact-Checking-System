@@ -449,14 +449,16 @@
                     items.forEach(item => {
                         const question = item.question || '(질문 없음)';
                         const date = window.VeriFiveHistory.formatDate(item.created_at);
-                        const verdict = VERDICT_LABEL[item.verdict] || 'Q&A';
+                        const verdict = VERDICT_LABEL[item.verdict] || '';
                         const button = el('button', 'hist-item');
                         button.type = 'button';
                         button.dataset.historyId = item.id;
-                        button.setAttribute('aria-label', question + ' · ' + verdict + ' · ' + date + ' · 저장된 답변 보기');
+                        button.setAttribute('aria-label', [question, verdict, date, '저장된 답변 보기'].filter(Boolean).join(' · '));
 
                         const top = el('span', 'hist-card-top');
-                        top.appendChild(el('span', 'hist-verdict ' + (VERDICT_LABEL[item.verdict] ? item.verdict : ''), verdict));
+                        if (verdict) {
+                            top.appendChild(el('span', 'hist-verdict ' + item.verdict, verdict));
+                        }
                         top.appendChild(el('time', 'hist-date', date));
                         button.appendChild(top);
 

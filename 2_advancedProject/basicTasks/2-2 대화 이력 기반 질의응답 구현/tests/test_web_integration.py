@@ -48,10 +48,13 @@ class StaticWebIntegrationTest(unittest.TestCase):
             (WEB_ROOT / "history.js").read_bytes(),
         )
 
-    def test_history_cards_expose_question_verdict_date_and_detail_action(self):
+    def test_history_cards_expose_question_date_optional_verdict_and_detail_action(self):
         html = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
         self.assertIn('id="historyList" class="history-grid"', html)
         self.assertIn("const VERDICT_LABEL", html)
+        self.assertIn("const verdict = VERDICT_LABEL[item.verdict] || '';", html)
+        self.assertIn("if (verdict)", html)
+        self.assertNotIn("|| 'Q&A'", html)
         self.assertIn("button.dataset.historyId = item.id", html)
         self.assertIn("button.setAttribute('aria-label'", html)
         self.assertIn("hist-card-top", html)
