@@ -208,6 +208,24 @@
             .verdict.FALSE { background: #fdecea; border-color: #f2b8b5; color: #8c1d18 }
             .verdict.INSUFFICIENT { background: #fff6e0; border-color: #f0d58a; color: #6b4e00 }
             .progress-box { margin-top: 0; text-align: left }
+            .history-tools { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px }
+            .history-tools span { color: var(--muted); font-size: 12px }
+            .hist-item { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px }
+            .hist-item:hover, .hist-item:focus-visible { border-color: var(--green); background: #fff }
+            .hist-q { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+            .hist-date { color: var(--muted); font-size: 12px; flex-shrink: 0 }
+            .hist-empty { color: var(--muted); text-align: center; padding: 40px 0 }
+            .hist-empty.error { color: #b3261e }
+            @media (max-width: 700px) {
+                header { padding: 0 16px }
+                aside { width: 170px; padding: 18px 10px }
+                main { padding: 30px 20px 45px }
+                .hero h1 { font-size: 30px }
+                .hist-item { align-items: flex-start; flex-wrap: wrap }
+                .hist-q { flex-basis: calc(100% - 32px); white-space: normal }
+                .hist-date { margin-left: 26px }
+                .metrics { grid-template-columns: repeat(2, 1fr) }
+            }
         </style>
     </head>
     <body>
@@ -219,13 +237,17 @@
                     <small>근거 기반 뉴스 챗봇</small>
                 </div>
             </div>
-            <button type="button" id="newConversationBtn">＋ 새 대화</button>
+            <div style="display:flex;align-items:center;gap:8px">
+                <a href="/monitoring" target="_blank" rel="noopener" style="color:var(--green);text-decoration:none;padding:9px 13px">운영 모니터링 ↗</a>
+                <button type="button" id="newConversationBtn">＋ 새 대화</button>
+            </div>
         </header>
 
         <div class="shell">
             <aside>
                 <nav class="nav">
                     <button id="navQa" class="active" onclick="switchTab('qa')">▤ 질의응답</button>
+                    <button id="navHistory" onclick="switchTab('history')">🕘 대화기록</button>
                     <button id="navGuide" onclick="switchTab('guide')">📘 연결가이드</button>
                 </nav>
             </aside>
@@ -259,7 +281,21 @@
                     </form>
                 </section>
 
-                <!-- 2. 연결가이드 화면 -->
+                <!-- 2. 저장된 질문·답변 다시 보기 -->
+                <section id="history" class="page">
+                    <div class="hero">
+                        <div class="eyebrow">SAVED Q&amp;A</div>
+                        <h1>지난 질문과 답변</h1>
+                        <p>질문을 선택하면 다시 검색하지 않고 당시의 답변과 출처를 확인할 수 있습니다.</p>
+                    </div>
+                    <div class="history-tools">
+                        <span>최근 저장된 답변 50개까지 표시합니다.</span>
+                        <button type="button" id="refreshHistoryBtn">새로고침</button>
+                    </div>
+                    <div id="historyList" aria-live="polite"></div>
+                </section>
+
+                <!-- 3. 연결가이드 화면 -->
                 <section id="guide" class="page">
                     <div class="hero">
                         <div class="eyebrow">BACKEND PIPELINE GUIDE</div>
@@ -341,17 +377,70 @@
         </dialog>
 
         <script src="/conversation_session.js"></script>
+        <script src="/history.js"></script>
         <script>
             const $ = id => document.getElementById(id);
 
-            const TABS = { qa: 'navQa', guide: 'navGuide' };
+            const TABS = { qa: 'navQa', history: 'navHistory', guide: 'navGuide' };
             function switchTab(tabName) {
                 Object.keys(TABS).forEach(name => {
                     $(name).classList.toggle('active', name === tabName);
                     $(TABS[name]).classList.toggle('active', name === tabName);
                 });
+                if (tabName === 'history') loadHistory();
             }
 
+            const VERDICT_EMOJI = { TRUE: '⭕', FALSE: '❌', INSUFFICIENT: '🔺' };
+            let historyRequestId = 0;
+
+            async function loadHistory() {
+                const requestId = ++historyRequestId;
+                const list = $('historyList');
+                list.replaceChildren(el('div', 'hist-empty', '저장된 질문과 답변을 불러오는 중…'));
+                try {
+                    const items = await window.VeriFiveHistory.listHistory();
+                    if (requestId !== historyRequestId) return;
+                    list.replaceChildren();
+                    if (!items.length) {
+                        list.appendChild(el('div', 'hist-empty', '아직 저장된 질문과 답변이 없습니다.'));
+                        return;
+                    }
+                    items.forEach(item => {
+                        const button = el('button', 'hist-item');
+                        button.type = 'button';
+                        button.appendChild(el('span', null, VERDICT_EMOJI[item.verdict] || '💬'));
+                        button.appendChild(el('span', 'hist-q', item.question || '(질문 없음)'));
+                        button.appendChild(el('span', 'hist-date', window.VeriFiveHistory.formatDate(item.created_at)));
+                        button.addEventListener('click', () => openHistory(item.id));
+                        list.appendChild(button);
+                    });
+                } catch (error) {
+                    if (requestId !== historyRequestId) return;
+                    const message = el('div', 'hist-empty error', '기록을 불러오지 못했습니다. ' + (error.message || ''));
+                    list.replaceChildren(message);
+                }
+            }
+
+            async function openHistory(publicId) {
+                if (asking) return;
+                $('result').hidden = true;
+                $('errorState').hidden = true;
+                $('loadingState').hidden = false;
+                setProgress(0, '저장된 답변 불러오는 중');
+                if (!$('resultDialog').open) $('resultDialog').showModal();
+                try {
+                    const item = await window.VeriFiveHistory.getHistoryItem(publicId);
+                    renderResult(item.result, { historical: true });
+                    $('loadingState').hidden = true;
+                    $('result').hidden = false;
+                } catch (error) {
+                    $('loadingState').hidden = true;
+                    $('errorState').textContent = '기록을 불러오지 못했습니다. ' + (error.message || '');
+                    $('errorState').hidden = false;
+                }
+            }
+
+            $('refreshHistoryBtn').addEventListener('click', loadHistory);
             $('question').addEventListener('input', () => {
                 $('charCount').textContent = $('question').value.length.toLocaleString() + ' / 2,000';
             });
@@ -405,20 +494,24 @@
                 return item;
             }
 
-            function renderResult(data) {
+            function renderResult(data, options = {}) {
                 const sources = data.sources || [];
                 const v = data.validation || {};
                 const errs = v.errors || [];
                 const conversation = data.conversation || {};
                 const clarification = Boolean(data.needs_clarification);
+                const historical = Boolean(options.historical);
 
-                $('resultTitle').textContent = clarification ? '추가 정보가 필요합니다' : '분석 결과 및 출처';
-                $('answerTitle').textContent = clarification ? '확인 질문' : '실시간 답변';
+                $('resultTitle').textContent = historical ? '저장된 질문·답변' : (clarification ? '추가 정보가 필요합니다' : '분석 결과 및 출처');
+                $('answerTitle').textContent = historical ? '저장된 RAG 답변' : (clarification ? '확인 질문' : '실시간 답변');
                 $('metrics').hidden = clarification;
                 $('sourceSection').hidden = clarification;
 
                 const conversationNote = $('conversationNote');
-                if (clarification) {
+                if (historical) {
+                    conversationNote.textContent = '저장된 답변을 불러왔습니다. 새 뉴스 검색이나 모델 호출은 실행하지 않았습니다.';
+                    conversationNote.hidden = false;
+                } else if (clarification) {
                     conversationNote.textContent = '모호한 부분이 있어 뉴스 검색과 답변 생성을 실행하지 않았습니다. 아래 확인 질문에 답해 주세요.';
                     conversationNote.hidden = false;
                 } else if (conversation.used_fallback) {
@@ -430,10 +523,12 @@
                 } else {
                     conversationNote.hidden = true;
                 }
-                const turnCount = Number(conversation.turn_count || 0);
-                $('conversationStatus').textContent = turnCount
-                    ? '이어진 대화 · 최근 답변 ' + turnCount + '개를 바탕으로 후속 질문을 이해합니다.'
-                    : '새 대화 · 이전 답변을 바탕으로 후속 질문을 할 수 있습니다.';
+                if (!historical) {
+                    const turnCount = Number(conversation.turn_count || 0);
+                    $('conversationStatus').textContent = turnCount
+                        ? '이어진 대화 · 최근 답변 ' + turnCount + '개를 바탕으로 후속 질문을 이해합니다.'
+                        : '새 대화 · 이전 답변을 바탕으로 후속 질문을 할 수 있습니다.';
+                }
 
                 $('sourceList').previousElementSibling.textContent =
                     data.insufficient ? '검색된 기사 (답변에는 사용되지 않음)' : '참조 출처 목록';
@@ -578,6 +673,7 @@
 
                     const result = await pollAsk(data.job_id);
                     renderResult(result);
+                    loadHistory();
                     $('loadingState').hidden = true;
                     $('result').hidden = false;
                     $('question').value = '';

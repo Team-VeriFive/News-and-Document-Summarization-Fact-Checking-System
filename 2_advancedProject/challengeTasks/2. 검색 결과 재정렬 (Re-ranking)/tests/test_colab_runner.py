@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from reranking.colab_runner import (
+    BOOTSTRAP_SOURCE,
     FINAL_SOURCE,
     REQUIRED_CELL_MARKERS,
     initialize_search_backend,
@@ -46,6 +47,12 @@ class ColabRunnerTests(unittest.TestCase):
         self.assertNotIn("generator._load()", joined)
         self.assertNotIn("ngrok.connect", joined)
         self.assertNotIn("# cell 23. UI 구현부", joined)
+
+    def test_bootstrap_loads_neon_secrets_into_environment(self):
+        for name in ("DB_HOST", "DB_NAME", "DB_SERVICE_USER", "DB_SERVICE_PASSWORD"):
+            self.assertIn(f'"{name}"', BOOTSTRAP_SOURCE)
+        self.assertIn("os.environ[_secret_name] = userdata.get(_secret_name)", BOOTSTRAP_SOURCE)
+        self.assertNotIn("print(", BOOTSTRAP_SOURCE)
 
     def test_missing_service_notebook_fails_clearly(self):
         with tempfile.TemporaryDirectory() as directory:

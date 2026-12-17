@@ -12,6 +12,36 @@ from typing import Any
 
 SERVICE_CELL_MARKER = "# cell 23. UI 구현부"
 INTEGRATION_MARKER = "# VERIFIVE_2_2_RUNTIME_INTEGRATION"
+ENVIRONMENT_MARKER = 'SECRETS_DIR = "/content/drive/MyDrive/secrets"'
+COLAB_ENV_MARKER = "# VERIFIVE_COLAB_SECRETS_ENV"
+
+
+def integrate_environment_cell(source: str) -> str:
+    """원본의 Drive .env 의존성을 Colab 보안 비밀 주입으로 바꾼다."""
+    if COLAB_ENV_MARKER in source:
+        return source
+    old = '''SECRETS_DIR = "/content/drive/MyDrive/secrets"
+ENV_PATH = next(
+    (os.path.join(SECRETS_DIR, n) for n in [".env", ".env.example"]
+     if os.path.isfile(os.path.join(SECRETS_DIR, n))),
+    None,
+)
+if ENV_PATH is None or not load_dotenv(ENV_PATH, override=True):
+    raise FileNotFoundError(f"{SECRETS_DIR} 에서 .env 를 읽지 못했습니다. 목록: {os.listdir(SECRETS_DIR)}")
+'''
+    new = '''# VERIFIVE_COLAB_SECRETS_ENV
+# 실행기가 미리 승인·캐시한 Colab 보안 비밀만 환경 변수에 주입합니다.
+# 원본 서비스의 MyDrive/secrets/.env 파일은 요구하지 않습니다.
+from google.colab import userdata
+for _secret_name in (
+    "DB_HOST", "DB_NAME", "DB_SERVICE_USER", "DB_SERVICE_PASSWORD",
+    "NAVER_CLIENT_ID", "NAVER_CLIENT_SECRET", "NGROK_TOKEN",
+):
+    os.environ[_secret_name] = userdata.get(_secret_name)
+ENV_PATH = None
+'''
+    source = _replace_once(source, old, new, "Colab 보안 비밀 환경 설정")
+    return source
 
 
 def _replace_once(source: str, old: str, new: str, label: str) -> str:
@@ -91,6 +121,7 @@ class ConversationResetInput(BaseModel):
 # ──────────────── 2-2 대화 이력·공통 웹 UI 통합 ────────────────
 # VERIFIVE_2_2_RUNTIME_INTEGRATION
 # 원본 ipynb는 바꾸지 않고 Colab 실행 시 이 코드가 메모리에서만 추가됩니다.
+import importlib
 import os
 import subprocess
 import sys
@@ -117,15 +148,23 @@ FOLLOWUP_ROOT = Path(os.environ.get(
         / "2_advancedProject/basicTasks/2-2 대화 이력 기반 질의응답 구현"),
 ))
 WEB_ROOT = VERIFIVE_REPO_ROOT / "verifive-web"
+RERANK_ROOT = VERIFIVE_REPO_ROOT / "2_advancedProject/challengeTasks/2. 검색 결과 재정렬 (Re-ranking)"
+MONITORING_ROOT = VERIFIVE_REPO_ROOT / "2_advancedProject/challengeTasks/4. 서비스 운영 모니터링"
 for required in (
     FOLLOWUP_ROOT / "followup" / "__init__.py",
     WEB_ROOT / "index.html",
     WEB_ROOT / "conversation_session.js",
+    WEB_ROOT / "history.js",
+    RERANK_ROOT / "reranking" / "__init__.py",
+    MONITORING_ROOT / "monitoring" / "__init__.py",
+    MONITORING_ROOT / "dashboard.html",
+    MONITORING_ROOT / "schema.sql",
 ):
     if not required.is_file():
-        raise FileNotFoundError(f"2-2 통합 파일이 없습니다: {required}")
-if str(FOLLOWUP_ROOT) not in sys.path:
-    sys.path.insert(0, str(FOLLOWUP_ROOT))
+        raise FileNotFoundError(f"통합 실행 파일이 없습니다: {required}")
+for package_root in (FOLLOWUP_ROOT, RERANK_ROOT, MONITORING_ROOT):
+    if str(package_root) not in sys.path:
+        sys.path.insert(0, str(package_root))
 
 from followup import (
     ConversationJobRunner,
@@ -134,6 +173,30 @@ from followup import (
     resolve_session_id,
     validate_session_id,
 )
+# 같은 Colab 커널에서 서비스를 재시작할 때도 새 커밋의 저장 로직을 사용한다.
+import monitoring.store
+importlib.reload(monitoring.store)
+import monitoring
+importlib.reload(monitoring)
+from monitoring import MetricsStore, NeonMetricsRepository, ServiceMonitor
+from reranking import CrossEncoderReranker, SearchDBReranker
+
+# 최신 VectorSearchManager.search를 그대로 호출하면서 후보 수만 넓혀 재정렬합니다.
+if os.environ.get("VERIFIVE_RERANK", "1") == "1":
+    vector_search_manager = SearchDBReranker(
+        vector_search_manager,
+        CrossEncoderReranker(device="cuda"),
+        candidate_k=int(os.environ.get("VERIFIVE_RERANK_CANDIDATES", "100")),
+    )
+
+# 셀 재실행 후에도 현재 프로세스의 누적 지표를 유지하고 Neon에 완료 요청을 기록합니다.
+monitoring_store = globals().get("monitoring_store") or MetricsStore()
+service_monitor = ServiceMonitor(
+    store=monitoring_store,
+    repository=NeonMetricsRepository(DATABASE),
+)
+service_monitor.initialize_storage()
+service_monitor.instrument(globals())
 
 # 셀을 다시 실행할 때도 프로세스가 살아 있다면 기존 대화를 유지합니다.
 conversation_runtime = globals().get("conversation_runtime") or ConversationRuntime()
@@ -158,7 +221,7 @@ HTML = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
     source = _replace_once(
         source,
         "# ──────────────── FastAPI ────────────────\napp = FastAPI()\n",
-        integration + "# ──────────────── FastAPI ────────────────\napp = FastAPI()\n",
+        integration + "# ──────────────── FastAPI ────────────────\napp = FastAPI()\nservice_monitor.register_routes(app, (MONITORING_ROOT / 'dashboard.html').read_text(encoding='utf-8'))\n",
         "2-2 실행기",
     )
 
@@ -216,6 +279,14 @@ def conversation_session_script():
     )
 
 
+@app.get("/history.js")
+def conversation_history_script():
+    return FileResponse(
+        WEB_ROOT / "history.js",
+        media_type="text/javascript",
+    )
+
+
 @app.get("/healthz")
 def healthz():
     return {"ok": True}
@@ -237,9 +308,11 @@ def healthz():
             '\n' + routes + '@app.get("/api/ask/status/{job_id}")\n',
             "대화 초기화·정적 스크립트 API",
         )
-    source = _replace_once(
-        source,
-        '\nngrok.set_auth_token(userdata.get("NGROK_TOKEN"))',
+    legacy_ngrok_auth = '\nngrok.set_auth_token(userdata.get("NGROK_TOKEN"))'
+    if legacy_ngrok_auth in source:
+        source = _replace_once(
+            source,
+            legacy_ngrok_auth,
         '\n# ngrok 인증 토큰은 위 조건부 설정에서만 저장합니다.',
         "ngrok 중복 인증",
     )
@@ -248,8 +321,24 @@ def healthz():
 
 
 def integrate_service_notebook(notebook: dict[str, Any]) -> dict[str, Any]:
-    """원본 dict와 파일을 보존한 채 서비스 셀 하나만 통합한 사본을 반환한다."""
+    """원본 dict와 파일을 보존한 채 환경 설정과 서비스 셀을 통합한다."""
     integrated = copy.deepcopy(notebook)
+    environment_matches = [
+        cell for cell in integrated.get("cells", [])
+        if cell.get("cell_type") == "code"
+        and (
+            ENVIRONMENT_MARKER in "".join(cell.get("source", []))
+            or COLAB_ENV_MARKER in "".join(cell.get("source", []))
+        )
+    ]
+    if len(environment_matches) != 1:
+        raise ValueError(f"환경 설정 셀이 {len(environment_matches)}건입니다")
+    environment_cell = environment_matches[0]
+    environment_source = integrate_environment_cell("".join(environment_cell.get("source", [])))
+    environment_cell["source"] = environment_source.splitlines(keepends=True)
+    environment_cell["outputs"] = []
+    environment_cell["execution_count"] = None
+
     matches = [
         cell for cell in integrated.get("cells", [])
         if cell.get("cell_type") == "code"

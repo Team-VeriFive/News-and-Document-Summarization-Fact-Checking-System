@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VeriFive 운영 모니터링</title>
+  <style>
+    :root{color-scheme:dark;--bg:#09111f;--panel:#111d30;--line:#24344c;--text:#e7eef8;--muted:#8fa3bb;--blue:#63a4ff;--green:#45d59a;--red:#ff7383;--amber:#ffc866}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans KR",sans-serif}
+    main{max-width:1280px;margin:auto;padding:28px 20px 48px}header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:22px}
+    h1{font-size:25px;margin:0 0 5px}h2{font-size:16px;margin:0 0 16px}.sub,.muted{color:var(--muted)}a{color:var(--blue);text-decoration:none}
+    .badge{display:inline-block;padding:5px 10px;border:1px solid var(--line);border-radius:99px;color:var(--muted);white-space:nowrap}.badge.ok{color:var(--green)}.badge.bad{color:var(--red)}
+    .grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:17px}.card .label{color:var(--muted);font-size:12px}.card .value{font-size:25px;font-weight:700;margin-top:5px}.good{color:var(--green)}.bad{color:var(--red)}
+    .panels{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-top:14px}.timing{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.timing h3{font-size:13px;color:var(--blue);margin:0 0 10px}.timing dl{display:grid;grid-template-columns:1fr auto;gap:7px;margin:0}.timing dt{color:var(--muted)}
+    .error-row{display:grid;grid-template-columns:1fr auto;gap:8px;margin:10px 0}.bar{height:5px;background:var(--red);border-radius:4px;grid-column:1/-1;max-width:100%}
+    .table-panel{margin-top:14px;overflow:hidden}.table-head{display:flex;justify-content:space-between;align-items:center}table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;padding:10px 8px;border-top:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-weight:500}.scroll{overflow:auto}.status-done{color:var(--green)}.status-error{color:var(--red)}
+    #message{margin-left:10px;color:var(--amber)}
+    @media(max-width:980px){.grid{grid-template-columns:repeat(3,1fr)}.panels{grid-template-columns:1fr}}
+    @media(max-width:560px){.grid{grid-template-columns:repeat(2,1fr)}.timing{grid-template-columns:1fr}header{display:block}.badge{margin-top:10px}}
+  </style>
+</head>
+<body><main>
+  <header><div><h1>VeriFive 운영 모니터링</h1><div class="sub">현재 실행 중인 서비스의 요청·지연·오류 지표 · 5초 자동 갱신</div></div><div><span id="storage" class="badge">저장소 확인 중</span> <a href="/">챗봇으로</a></div></header>
+  <section class="grid">
+    <div class="card"><div class="label">완료 요청</div><div id="requests" class="value">—</div></div>
+    <div class="card"><div class="label">성공</div><div id="success" class="value good">—</div></div>
+    <div class="card"><div class="label">오류</div><div id="errors" class="value bad">—</div></div>
+    <div class="card"><div class="label">오류율</div><div id="errorRate" class="value">—</div></div>
+    <div class="card"><div class="label">처리 중</div><div id="active" class="value">—</div></div>
+    <div class="card"><div class="label">평균 전체 시간</div><div id="avgTotal" class="value">—</div></div>
+  </section>
+  <div class="panels">
+    <section class="panel"><h2>응답 시간 <span class="muted">ms</span></h2><div class="timing" id="timing"></div></section>
+    <section class="panel"><h2>오류 유형</h2><div id="errorTypes" class="muted">기록된 오류가 없습니다.</div></section>
+  </div>
+  <section class="panel table-panel"><div class="table-head"><h2>최근 요청</h2><span class="muted">질문 원문은 수집하지 않음<span id="message"></span></span></div><div class="scroll"><table><thead><tr><th>완료 시각(UTC)</th><th>상태</th><th>Job</th><th>전체 ms</th><th>생성 ms</th><th>검색 ms</th><th>출처</th><th>후속</th><th>오류 단계·유형</th></tr></thead><tbody id="recent"></tbody></table></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id), fmt=v=>v==null?'—':Number(v).toLocaleString('ko-KR',{maximumFractionDigits:1});
+function timingCard(title,data){return `<div><h3>${title}</h3><dl>${['avg','p50','p95','max'].map(k=>`<dt>${k.toUpperCase()}</dt><dd>${fmt(data[k])}</dd>`).join('')}</dl></div>`}
+async function refresh(){try{
+  const [summary,recent]=await Promise.all([fetch('/api/monitoring/summary').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}),fetch('/api/monitoring/recent?limit=50').then(r=>{if(!r.ok)throw Error(r.status);return r.json()})]);
+  $('requests').textContent=fmt(summary.request_count);$('success').textContent=fmt(summary.success_count);$('errors').textContent=fmt(summary.error_count);$('errorRate').textContent=fmt(summary.error_rate)+'%';$('active').textContent=fmt(summary.active_count);$('avgTotal').textContent=fmt(summary.total_ms.avg);
+  const storage=summary.storage||{};$('storage').textContent=storage.ready?'Neon 기록 정상':'Neon 기록 이상 · 메모리만 표시';$('storage').className='badge '+(storage.ready?'ok':'bad');$('storage').title=storage.error_type||storage.backend||'';
+  $('timing').innerHTML=timingCard('전체',summary.total_ms)+timingCard('생성',summary.generation_ms)+timingCard('검색',summary.retrieval_ms);
+  const errors=Object.entries(summary.error_types||{});$('errorTypes').innerHTML=errors.length?errors.map(([name,count])=>`<div class="error-row"><span>${name}</span><strong>${count}</strong><div class="bar" style="width:${Math.max(8,count/Math.max(...errors.map(x=>x[1]))*100)}%"></div></div>`).join(''):'기록된 오류가 없습니다.';
+  $('recent').innerHTML=recent.map(e=>`<tr><td>${(e.finished_at||'').replace('T',' ').slice(0,19)}</td><td class="status-${e.status}">${e.status}</td><td>${e.job_id}</td><td>${fmt(e.total_ms)}</td><td>${fmt(e.generation_ms)}</td><td>${fmt(e.retrieval_ms)}</td><td>${e.source_count??'—'}</td><td>${e.is_followup==null?'—':e.is_followup?'Y':'N'}</td><td>${e.error_stage?e.error_stage+' · ':''}${e.error_type||''}</td></tr>`).join('')||'<tr><td colspan="9" class="muted">아직 완료된 요청이 없습니다.</td></tr>';
+  $('message').textContent='';
+ }catch(e){$('message').textContent=' · 갱신 실패';}}
+refresh();setInterval(refresh,5000);
+</script>
+</body></html>

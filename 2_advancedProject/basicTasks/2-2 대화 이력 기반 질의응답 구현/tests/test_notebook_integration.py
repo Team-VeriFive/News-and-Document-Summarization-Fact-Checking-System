@@ -51,9 +51,27 @@ class NotebookIntegrationTest(unittest.TestCase):
         self.assertIn('@app.post("/api/conversation/reset")', source)
         self.assertIn('@app.get("/conversation_session.js")', source)
         self.assertIn('HTML = (WEB_ROOT / "index.html").read_text', source)
-        self.assertEqual(source.count("ngrok.set_auth_token("), 1)
-        self.assertIn('if not Path("~/.config/ngrok/ngrok.yml").expanduser().exists():', source)
+        self.assertIn('SearchDBReranker(', source)
+        self.assertIn('ServiceMonitor(', source)
+        self.assertIn("importlib.reload(monitoring.store)", source)
+        self.assertIn("importlib.reload(monitoring)", source)
+        self.assertIn("service_monitor.register_routes(", source)
+        self.assertNotIn('\nngrok.set_auth_token(userdata.get("NGROK_TOKEN"))', source)
+        self.assertIn('conf.get_default().auth_token = os.getenv("NGROK_TOKEN")', source)
         self.assertNotIn(INTEGRATION_MARKER, "".join(service_cell(self.notebook)["source"]))
+
+    def test_environment_uses_colab_secrets_instead_of_drive_env(self):
+        integrated = integrate_service_notebook(self.notebook)
+        environment = next(
+            cell for cell in integrated["cells"]
+            if cell.get("cell_type") == "code"
+            and "# VERIFIVE_COLAB_SECRETS_ENV" in "".join(cell.get("source", []))
+        )
+        source = "".join(environment["source"])
+        self.assertIn("os.environ[_secret_name] = userdata.get(_secret_name)", source)
+        self.assertNotIn('SECRETS_DIR = "/content/drive/MyDrive/secrets"', source)
+        self.assertNotIn("load_dotenv(ENV_PATH", source)
+        self.assertNotIn("VERIFIVE_COLAB_SECRETS_ENV", json.dumps(self.notebook, ensure_ascii=False))
 
     def test_integration_is_idempotent(self):
         once = integrate_service_notebook(self.notebook)

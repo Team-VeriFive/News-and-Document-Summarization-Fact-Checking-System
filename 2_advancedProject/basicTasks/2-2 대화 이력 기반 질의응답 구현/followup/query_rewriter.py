@@ -127,6 +127,8 @@ def rewrite(
     return RewriteResult(
         question,
         standalone,
-        is_followup=bool(data.get("is_followup", False)),
+        # 모델 플래그와 무관하게 이력을 이용해 실제 문장이 바뀐 경우는
+        # 후속 질문으로 기록한다. 새 주제를 원문 그대로 통과한 경우는 제외한다.
+        is_followup=bool(data.get("is_followup", False)) or standalone != question,
         note="재작성 완료" if standalone != question else "독립형 질문 — 원문 유지",
     )

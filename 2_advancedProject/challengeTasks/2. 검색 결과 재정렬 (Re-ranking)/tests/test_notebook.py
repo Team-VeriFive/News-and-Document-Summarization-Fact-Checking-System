@@ -19,10 +19,17 @@ class NotebookTests(unittest.TestCase):
         self.assertEqual(code_cells[0]["outputs"], [])
         source = "".join(code_cells[0]["source"])
         self.assertIn("VERIFIVE_REPO_URL", source)
-        self.assertIn('"VERIFIVE_REF", "feature/search-reranking"', source)
+        self.assertIn('"VERIFIVE_REF", "main"', source)
+        self.assertIn('Team-VeriFive/News-and-Document-Summarization-Fact-Checking-System.git', source)
+        self.assertIn('"L4" not in torch.cuda.get_device_name(0).upper()', source)
+        self.assertIn("vector_search_manager.search,", source)
+        self.assertIn('"results" / "colab_l4_261216"', source)
         self.assertIn("candidate_k=100", source)
         self.assertIn("available_article_ids=available_article_ids", source)
         self.assertIn("save_evaluation_results", source)
+        self.assertIn("importlib.reload(reranking.colab_runner)", source)
+        self.assertIn("importlib.reload(reranking.evaluation)", source)
+        self.assertIn("importlib.reload(reranking.reranker)", source)
 
     def test_bootstrap_python_is_syntactically_valid(self):
         notebook = json.loads(NOTEBOOK_PATH.read_text(encoding="utf-8"))

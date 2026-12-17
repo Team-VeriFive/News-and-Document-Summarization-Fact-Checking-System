@@ -11,7 +11,7 @@ NOTEBOOK_RELATIVE_PATH = Path(
     "2_advancedProject/notebooks/진짜_최종_제출(서비스배포용).ipynb"
 )
 
-# Qwen/vLLM, UI, ngrok 없이 search_db()에 필요한 원본 셀만 선택한다.
+# Qwen/vLLM, UI, ngrok 없이 search()에 필요한 원본 셀만 선택한다.
 REQUIRED_CELL_MARKERS = (
     "class DatabaseConnectionManager",
     "DATABASE = DatabaseConnectionManager(",
@@ -20,10 +20,18 @@ REQUIRED_CELL_MARKERS = (
 )
 
 BOOTSTRAP_SOURCE = """\
-import faiss
+import os
 import numpy as np
+import psycopg
+from dotenv import load_dotenv
 from google.colab import userdata
+from psycopg.rows import dict_row
 from sentence_transformers import SentenceTransformer
+from zoneinfo import ZoneInfo
+
+for _secret_name in ("DB_HOST", "DB_NAME", "DB_SERVICE_USER", "DB_SERVICE_PASSWORD"):
+    if not os.getenv(_secret_name):
+        os.environ[_secret_name] = userdata.get(_secret_name)
 """
 
 FINAL_SOURCE = """\
@@ -34,11 +42,10 @@ def list_searchable_article_ids():
     with DATABASE.connect() as conn, conn.cursor() as cur:
         cur.execute(\"\"\"
             SELECT DISTINCT a.url
-            FROM rag.embeddings e
-            JOIN rag.chunks c ON c.chunk_id = e.chunk_id
-            JOIN rag.articles a ON a.article_id = c.article_id
-            WHERE c.config_id = %s AND e.model_id = %s
-        \"\"\", (SERVICE_CONFIG_ID, SERVICE_MODEL_ID))
+            FROM news.articles a
+            JOIN news.chunks c ON c.article_id = a.article_id
+            JOIN news.embeddings e ON e.chunk_id = c.chunk_id
+        \"\"\")
         return {row[0] for row in cur.fetchall()}
 """
 
@@ -53,7 +60,7 @@ def _run_cell(ipython: Any, source: str, label: str) -> None:
 
 
 def initialize_search_backend(repo_root: str | Path, ipython: Any = None) -> tuple[Any, Any]:
-    """원본 ``VectorSearchManager.search_db``와 DB 기사 조회 함수를 반환한다.
+    """원본 ``VectorSearchManager.search``와 DB 기사 조회 함수를 반환한다.
 
     원본 노트북 파일은 수정하지 않으며 서버·생성 모델·수집 코드는 실행하지 않는다.
     """

@@ -1,0 +1,125 @@
+{
+  "gpu": "NVIDIA L4",
+  "model": "Qwen/Qwen2.5-14B-Instruct-AWQ",
+  "storage": {
+    "backend": "Neon evaluation.service_metrics",
+    "ready": true,
+    "error_type": null
+  },
+  "cases": [
+    {
+      "job_id": "110914e9990a",
+      "session_id": "l4-final-20261216-a",
+      "original_question": "삼성전자의 HBM 공급 확대 소식을 알려줘.",
+      "search_query": "삼성전자의 HBM 공급 확대 소식을 알려줘.",
+      "conversation": {
+        "original_question": "삼성전자의 HBM 공급 확대 소식을 알려줘.",
+        "search_query": "삼성전자의 HBM 공급 확대 소식을 알려줘.",
+        "is_followup": false,
+        "used_fallback": false,
+        "needs_clarification": false,
+        "note": "이력 없음 — 원문 통과",
+        "turn_count": 1
+      },
+      "source_count": 3,
+      "source_fields": [
+        "number",
+        "press",
+        "published_at",
+        "snippets",
+        "title",
+        "url"
+      ],
+      "total_ms": 22502.2,
+      "generation_ms": 5270.6,
+      "retrieval_ms": 8931.994
+    },
+    {
+      "job_id": "7e1f79a1bd0e",
+      "session_id": "l4-final-20261216-a",
+      "original_question": "그 회사의 최근 주가 전망도 알려줘.",
+      "search_query": "삼성전자의 최근 주가 전망은 무엇인가요?",
+      "conversation": {
+        "original_question": "그 회사의 최근 주가 전망도 알려줘.",
+        "search_query": "삼성전자의 최근 주가 전망은 무엇인가요?",
+        "is_followup": true,
+        "used_fallback": false,
+        "needs_clarification": false,
+        "note": "재작성 완료",
+        "turn_count": 2
+      },
+      "source_count": 4,
+      "source_fields": [
+        "number",
+        "press",
+        "published_at",
+        "snippets",
+        "title",
+        "url"
+      ],
+      "total_ms": 26126.8,
+      "generation_ms": 12370.51,
+      "retrieval_ms": 2982.315
+    },
+    {
+      "job_id": "4ae3624b5e84",
+      "session_id": "l4-final-20261216-b",
+      "original_question": "그 회사의 최근 주가 전망도 알려줘.",
+      "search_query": "그 회사의 최근 주가 전망도 알려줘.",
+      "conversation": {
+        "original_question": "그 회사의 최근 주가 전망도 알려줘.",
+        "search_query": "그 회사의 최근 주가 전망도 알려줘.",
+        "is_followup": false,
+        "used_fallback": false,
+        "needs_clarification": false,
+        "note": "이력 없음 — 원문 통과",
+        "turn_count": 1
+      },
+      "source_count": 3,
+      "source_fields": [
+        "number",
+        "press",
+        "published_at",
+        "snippets",
+        "title",
+        "url"
+      ],
+      "total_ms": 15840.2,
+      "generation_ms": 9358.88,
+      "retrieval_ms": 2355.353
+    }
+  ],
+  "monitoring_summary": {
+    "request_count": 3,
+    "success_count": 3,
+    "error_count": 0,
+    "error_rate": 0.0,
+    "active_count": 0,
+    "total_ms": {
+      "avg": 21489.733,
+      "p50": 22502.2,
+      "p95": 26126.8,
+      "max": 26126.8
+    },
+    "generation_ms": {
+      "avg": 8999.997,
+      "p50": 9358.88,
+      "p95": 12370.51,
+      "max": 12370.51
+    },
+    "retrieval_ms": {
+      "avg": 4756.554,
+      "p50": 2982.315,
+      "p95": 8931.994,
+      "max": 8931.994
+    },
+    "error_types": {},
+    "generated_at": "2026-12-16T09:53:13.264235+00:00",
+    "storage": {
+      "backend": "Neon evaluation.service_metrics",
+      "ready": true,
+      "error_type": null
+    }
+  },
+  "assertions": "모든 세션·모델·지표·후속 질문 플래그 검증 통과"
+}
