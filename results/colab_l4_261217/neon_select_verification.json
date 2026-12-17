@@ -1,0 +1,48 @@
+{
+  "environment": {
+    "gpu": "NVIDIA L4",
+    "commit": "789418155ec45fab7a7fdbfefb8ffe9fcf3de5f5",
+    "model": "Qwen/Qwen2.5-14B-Instruct-AWQ"
+  },
+  "query": "SELECT public_id, question_text, answer_json, verdict FROM evaluation.questions WHERE public_id = ANY(%s::uuid[]) ORDER BY public_id",
+  "row_count": 3,
+  "comparisons": [
+    {
+      "id": "01a28162-6e97-7b03-a4c8-f915c7f10c7b",
+      "checks": {
+        "question": true,
+        "answer_sha256": true,
+        "source_count": true,
+        "turn_count": true,
+        "is_followup": true,
+        "verdict": true
+      },
+      "passed": true
+    },
+    {
+      "id": "01a28163-486a-7958-9b29-120f23d020f9",
+      "checks": {
+        "question": true,
+        "answer_sha256": true,
+        "source_count": true,
+        "turn_count": true,
+        "is_followup": true,
+        "verdict": true
+      },
+      "passed": true
+    },
+    {
+      "id": "01a28163-ce35-7dac-8cca-ae5b3b8b0fb7",
+      "checks": {
+        "question": true,
+        "answer_sha256": true,
+        "source_count": true,
+        "turn_count": true,
+        "is_followup": true,
+        "verdict": true
+      },
+      "passed": true
+    }
+  ],
+  "passed": true
+}
