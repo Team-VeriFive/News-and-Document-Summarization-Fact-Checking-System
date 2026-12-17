@@ -55,15 +55,20 @@ service_monitor.register_routes(app, dashboard_html)
 
 Neon 테이블 생성 권한이 없거나 기록에 실패하는 경우에도 **답변 서비스는 중단하지 않습니다.** 대신 대시보드 상단에 `Neon 기록 이상 · 메모리만 표시`와 예외 유형을 표시합니다. 이 상태를 정상 영속 기록으로 간주하지 않으며, DB 소유자 권한으로 `schema.sql`을 적용한 뒤 다시 확인해야 합니다.
 
+## 완료 시각 표시
+
+Neon과 API에는 완료 시각을 기존과 동일하게 UTC ISO 8601 값으로 저장·제공합니다. 대시보드에서만 `Asia/Seoul`로 변환해 `완료 시각(UTC+9)` 열에 `YYYY-MM-DD HH:mm:ss` 형식으로 표시하므로 저장 데이터의 시간대나 기존 지표 계산은 바뀌지 않습니다.
+
 ## 자동 테스트
 
 이 디렉터리에서 실행합니다.
 
 ```bash
 python -m unittest discover -s tests -v
+node --test tests/test_dashboard.js
 ```
 
-2026-12-16 최종 작업본에서 7개 테스트가 통과했습니다. 실제 Neon 쓰기와 L4 응답 시간은 아래 Colab 실측으로 확인하며 단위 테스트 통과를 실측으로 대체하지 않습니다.
+2026-12-17 작업본에서 Python 7개와 대시보드 JavaScript 2개 테스트가 통과했습니다. JavaScript 테스트는 UTC 자정이 UTC+9 오전 9시로 변환되는지와 누락·잘못된 날짜 처리까지 확인합니다. 실제 Neon 쓰기와 L4 응답 시간은 아래 Colab 실측으로 확인하며 단위 테스트 통과를 실측으로 대체하지 않습니다.
 
 ## 2026-12-16 L4·Neon 실측
 
