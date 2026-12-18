@@ -11,6 +11,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping, MutableMapping
 
+from .answer_quality import normalize_rag_result
 from .query_rewriter import LLMFn
 from .service_integration import (
     ConversationRuntime,
@@ -34,6 +35,7 @@ class ConversationJobRunner:
     db_only_payload: Callable[..., dict[str, Any]] | None = None
     save_answer: Callable[[str, dict[str, Any]], None] | None = None
     clock: Callable[[], float] = time.perf_counter
+    insufficient_sentinel: str = "근거 부족: 제공된 문서만으로는 답할 수 없습니다."
 
     @classmethod
     def from_namespace(
@@ -55,6 +57,9 @@ class ConversationJobRunner:
             runtime=runtime,
             rewrite_llm=rewrite_llm,
             save_answer=namespace.get("save_answer"),
+            insufficient_sentinel=namespace.get(
+                "INSUFFICIENT", "근거 부족: 제공된 문서만으로는 답할 수 없습니다."
+            ),
         )
 
     def run(
@@ -85,6 +90,7 @@ class ConversationJobRunner:
             rag, retrieved, plain, info = self.answer_question(
                 job_id, search_query, compare
             )
+            rag = normalize_rag_result(rag, self.insufficient_sentinel)
             return ServiceAnswer(
                 answer=rag.get("answer", ""),
                 retrieved_doc_ids=info.get("article_ids", []),
