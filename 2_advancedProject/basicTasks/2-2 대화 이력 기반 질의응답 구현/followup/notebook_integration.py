@@ -179,6 +179,11 @@ from followup import (
     resolve_session_id,
     validate_session_id,
 )
+from followup.answer_quality import (
+    ANSWER_COMPLETENESS_PROMPT,
+    QUERY_LANGUAGE_PROMPT,
+    guarded_search_plan,
+)
 # 같은 Colab 커널에서 서비스를 재시작할 때도 새 커밋의 저장 로직을 사용한다.
 import monitoring.store
 importlib.reload(monitoring.store)
@@ -215,6 +220,19 @@ conversation_runtime = globals().get("conversation_runtime") or ConversationRunt
 def _rewrite_with_existing_model(prompt):
     # 첫 후속 질문 전까지 기존 Qwen 모델 적재를 새로 유발하지 않습니다.
     return rag_generator_llm(_get_generator())(prompt)
+
+# 원본 노트북 함수가 같은 전역 namespace를 참조하므로 실제 수집 경로에 적용됩니다.
+# 셀을 반복 실행하는 경우에도 프롬프트와 검색 함수 래퍼가 중복되지 않게 합니다.
+if QUERY_LANGUAGE_PROMPT not in _QUERY_GEN_SYSTEM_PROMPT:
+    _QUERY_GEN_SYSTEM_PROMPT += QUERY_LANGUAGE_PROMPT
+if ANSWER_COMPLETENESS_PROMPT not in SYSTEM_PROMPT:
+    SYSTEM_PROMPT += ANSWER_COMPLETENESS_PROMPT
+_original_build_search_plan = globals().get("_original_build_search_plan", build_search_plan)
+
+def build_search_plan(question_text, config, generator):
+    return guarded_search_plan(
+        _original_build_search_plan, question_text, config, generator
+    )
 
 conversation_job_runner = ConversationJobRunner.from_namespace(
     globals(),

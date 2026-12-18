@@ -72,6 +72,21 @@ def _looks_broken(original: str, rewritten: str) -> bool:
     return len(rewritten) > max(60, len(original) * 6)
 
 
+_AMBIGUOUS_REFERENCE = re.compile(
+    r"(?:그|이|저|해당)\s*(?:회사|기업|기관|사람|단체|나라|국가|지역|사건|기사|문서|제품|서비스)"
+    r"(?=(?:의|은|는|이|가|을|를|에|에서|으로|로|와|과|도|만|부터|까지)?(?:\s|$|[.,?!]))"
+    r"|(?:그거|그것|그건|이거|이것|이건|저거|저것|저건)(?=\s|$|[.,?!])"
+)
+
+
+def _new_session_clarification(question: str) -> str:
+    if re.search(r"(?:그|이|저|해당)\s*(?:회사|기업)", question):
+        return "어떤 회사를 말씀하시는 건가요? 회사명을 알려주시면 관련 근거를 찾아 답변해 드릴게요."
+    if re.search(r"(?:그|이|저|해당)\s*(?:사람)", question):
+        return "어떤 인물을 말씀하시는 건가요? 이름을 알려주시면 관련 근거를 찾아 답변해 드릴게요."
+    return "어떤 대상이나 사건을 말씀하시는지 조금 더 구체적으로 알려주시겠어요?"
+
+
 def rewrite(
     question: str,
     memory: ConversationMemory | None = None,
@@ -83,6 +98,14 @@ def rewrite(
 
     has_history = memory is not None and bool(memory.turns)
     if not has_history:
+        if _AMBIGUOUS_REFERENCE.search(question):
+            return RewriteResult(
+                question,
+                question,
+                needs_clarification=True,
+                clarification_question=_new_session_clarification(question),
+                note="이력 없음 — 지시 대상이 불명확해 검색 전에 되묻기",
+            )
         return RewriteResult(question, question, note="이력 없음 — 원문 통과")
     if llm_fn is None:
         return RewriteResult(
