@@ -102,6 +102,53 @@ class SearchPlanGuardTest(unittest.TestCase):
         self.assertNotIn("该公司", plan["keywords"])
 
 
+class ForecastCompletenessTest(unittest.TestCase):
+    def setUp(self):
+        self.evidence = (
+            "17일 하나증권은 삼성전자의 4분기 실적 추정치를 하향 조정하면서도 "
+            "투자의견 '매수'와 목표주가 40만원을 유지했다."
+        )
+        self.rag = {
+            "question": "삼성전자의 최근 주가 전망은 무엇인가요?",
+            "answer": "삼성전자의 주주환원이 주가 하락을 방어할 것으로 전망됩니다. [근거 1]",
+            "sources": [{
+                "number": 1,
+                "snippets": ["주주환원 규모가 확대될 전망이다.\n" + self.evidence],
+            }],
+            "insufficient_evidence": False,
+            "validation": {"auto_checks_ok": True, "errors": [], "checked_lines": 1},
+        }
+
+    def test_missing_forecast_facts_are_supplemented_from_verbatim_evidence(self):
+        normalized = normalize_rag_result(self.rag, SENTINEL)
+
+        self.assertIn("목표주가 40만원", normalized["answer"])
+        self.assertIn("실적 추정치를 하향", normalized["answer"])
+        self.assertIn(self.evidence + " [근거 1]", normalized["answer"])
+        self.assertTrue(normalized["forecast_evidence_supplemented"])
+        self.assertEqual(normalized["validation"]["checked_lines"], 2)
+        self.assertEqual(normalized["validation"]["errors"], [])
+
+    def test_existing_complete_answer_is_not_duplicated(self):
+        self.rag["answer"] += "\n" + self.evidence + " [근거 1]"
+        original = self.rag["answer"]
+
+        normalized = normalize_rag_result(self.rag, SENTINEL)
+
+        self.assertEqual(normalized["answer"], original)
+        self.assertNotIn("forecast_evidence_supplemented", normalized)
+
+    def test_unrelated_or_unsupported_facts_are_not_invented(self):
+        self.rag["question"] = "삼성전자의 HBM 공급 확대 소식을 알려줘."
+        self.rag["sources"] = [{"number": 1, "snippets": ["HBM 공급이 확대됐다."]}]
+        original = self.rag["answer"]
+
+        normalized = normalize_rag_result(self.rag, SENTINEL)
+
+        self.assertEqual(normalized["answer"], original)
+        self.assertNotIn("forecast_evidence_supplemented", normalized)
+
+
 class InsufficientEvidenceTest(unittest.TestCase):
     def test_refusal_paraphrase_is_normalized_to_insufficient(self):
         rag = {

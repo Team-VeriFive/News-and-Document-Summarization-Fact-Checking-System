@@ -24,6 +24,11 @@ _CITATION = re.compile(r"\[근거\s+[1-9]\d*\]")
 _REFUSAL = re.compile(r"확인되지 않|단정할 수 없|답할 수 없|제공된 문서만으로는")
 _CONTRAST = re.compile(r"다만|하지만|반면|그러나")
 _WORD = re.compile(r"[가-힣A-Za-z0-9]+")
+_FORECAST_QUERY = re.compile(r"전망|평가|분석")
+_FINANCE_QUERY = re.compile(r"주가|증권|투자|실적")
+_TARGET_PRICE = re.compile(r"목표\s*(?:주가|가)")
+_ESTIMATE_REVISION = re.compile(r"하향|상향")
+_ESTIMATE_VALUE = re.compile(r"추정치|전망치")
 
 
 def guarded_search_plan(
@@ -75,8 +80,82 @@ def is_insufficient_answer(answer: str, sentinel: str) -> bool:
     )
 
 
+def _has_estimate_revision(text: str) -> bool:
+    return bool(_ESTIMATE_REVISION.search(text) and _ESTIMATE_VALUE.search(text))
+
+
+def _evidence_sentences(sources: list[dict]) -> list[tuple[int, int, str]]:
+    """공개 출처의 문장을 원문 그대로 반환한다."""
+    evidence = []
+    for source in sources:
+        number = source.get("number")
+        if not isinstance(number, int):
+            continue
+        for snippet in source.get("snippets", []):
+            sentences = re.split(r"(?<=[.!?])\s+|[\r\n]+", str(snippet))
+            for order, sentence in enumerate(sentences):
+                sentence = " ".join(sentence.split()).strip()
+                if sentence:
+                    evidence.append((number, order, sentence))
+    return evidence
+
+
+def supplement_forecast_answer(rag: dict) -> dict:
+    """금융 전망 답변에서 빠진 핵심 수치를 출처 문장 그대로 보완한다.
+
+    모델에게 한 번 더 생성을 맡기지 않으므로 보완 과정에서 새 사실이나 수치를
+    만들지 않는다. 실제 근거에 없는 정보는 추가하지 않는다.
+    """
+    answer = str(rag.get("answer", "")).strip()
+    question = str(rag.get("question", ""))
+    if (
+        not answer
+        or rag.get("insufficient_evidence")
+        or not _FORECAST_QUERY.search(question)
+        or not _FINANCE_QUERY.search(question)
+    ):
+        return rag
+
+    checks = {
+        "target_price": lambda text: bool(_TARGET_PRICE.search(text)),
+        "estimate_revision": _has_estimate_revision,
+    }
+    missing = {name for name, present in checks.items() if not present(answer)}
+    if not missing:
+        return rag
+
+    evidence = _evidence_sentences(rag.get("sources", []))
+    selected = []
+    while missing:
+        candidates = []
+        for item in evidence:
+            number, order, sentence = item
+            covered = {name for name in missing if checks[name](sentence)}
+            if covered and sentence not in [row[2] for row in selected]:
+                candidates.append((-len(covered), number, order, item, covered))
+        if not candidates:
+            break
+        *_, item, covered = sorted(candidates)[0]
+        selected.append(item)
+        missing -= covered
+
+    if not selected:
+        return rag
+    supplements = [
+        f"{_CITATION.sub('', sentence).strip()} [근거 {number}]"
+        for number, _, sentence in selected
+    ]
+    rag["answer"] = answer + "\n" + "\n".join(supplements)
+    rag["forecast_evidence_supplemented"] = True
+    validation = rag.get("validation")
+    if isinstance(validation, dict):
+        validation["checked_lines"] = len(rag["answer"].splitlines())
+    return rag
+
+
 def normalize_rag_result(rag: dict, sentinel: str) -> dict:
-    """모델이 정해진 문구를 바꿔 답핵도 UI 상태가 근거 부족에서 벗어나지 않게 한다."""
+    """답변 완결성을 보완하고 근거 부족 상태를 일관되게 기록한다."""
+    rag = supplement_forecast_answer(rag)
     if not rag.get("insufficient_evidence") and is_insufficient_answer(
         rag.get("answer", ""), sentinel
     ):
