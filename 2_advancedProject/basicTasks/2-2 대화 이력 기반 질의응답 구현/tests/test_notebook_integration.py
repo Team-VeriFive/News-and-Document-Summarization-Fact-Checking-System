@@ -1,10 +1,14 @@
+import ast
 import copy
 import json
 import os
 import sys
+import traceback
 import unittest
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
+from typing import Any
 from unittest.mock import patch
 
 from followup.colab_service_runner import (
@@ -66,6 +70,59 @@ class NotebookIntegrationTest(unittest.TestCase):
         self.assertNotIn('\nngrok.set_auth_token(userdata.get("NGROK_TOKEN"))', source)
         self.assertIn('conf.get_default().auth_token = os.getenv("NGROK_TOKEN")', source)
         self.assertNotIn(INTEGRATION_MARKER, "".join(service_cell(self.notebook)["source"]))
+        self.assertIn("importlib.reload(followup.conversation_job)", source)
+        self.assertIn("importlib.reload(followup.answer_quality)", source)
+        self.assertLess(
+            source.index("importlib.reload(followup.conversation_job)"),
+            source.index("from followup import ("),
+        )
+
+    def test_pipeline_reuses_known_article_ids_within_one_question(self):
+        pipeline_cell = next(
+            cell for cell in self.notebook["cells"]
+            if cell.get("cell_type") == "code"
+            and "class EvidencePipeline:" in "".join(cell.get("source", []))
+        )
+        tree = ast.parse("".join(pipeline_cell["source"]))
+        selected = [
+            node for node in tree.body
+            if isinstance(node, ast.ClassDef)
+            and node.name in {"IngestResult", "EvidencePipeline"}
+        ]
+        namespace = {
+            "dataclass": dataclass,
+            "field": field,
+            "ProgressFn": Any,
+            "_noop": lambda *args: None,
+            "traceback": traceback,
+            "apply_cleaners": lambda articles, cleaners: articles,
+            "article_key": lambda article: article.url,
+        }
+        exec(compile(ast.Module(body=selected, type_ignores=[]), "<pipeline>", "exec"), namespace)
+
+        class Repository:
+            def __init__(self):
+                self.calls = 0
+
+            def known_article_ids(self):
+                self.calls += 1
+                return {"https://old"}
+
+        collected = SimpleNamespace(
+            question={"queries": ["질문"], "keywords": ["질문"]},
+            articles=[],
+            reused_article_ids={"https://old"},
+        )
+        repository = Repository()
+        pipeline = namespace["EvidencePipeline"](
+            source=SimpleNamespace(collect=lambda text, known: collected),
+            chunker=SimpleNamespace(),
+            embedder=SimpleNamespace(),
+            repository=repository,
+        )
+        result = pipeline.run("질문", "qid")
+        self.assertEqual(repository.calls, 1)
+        self.assertEqual(result["article_ids"], ["https://old"])
 
     def test_environment_uses_colab_secrets_instead_of_drive_env(self):
         integrated = integrate_service_notebook(self.notebook)
