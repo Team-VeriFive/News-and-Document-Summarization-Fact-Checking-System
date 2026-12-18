@@ -14,20 +14,6 @@ SERVICE_CELL_MARKER = "# cell 23. UI 구현부"
 INTEGRATION_MARKER = "# VERIFIVE_2_2_RUNTIME_INTEGRATION"
 ENVIRONMENT_MARKER = 'SECRETS_DIR = "/content/drive/MyDrive/secrets"'
 COLAB_ENV_MARKER = "# VERIFIVE_COLAB_SECRETS_ENV"
-MODEL_CELL_MARKER = "class RAGGenerator:"
-GPU_MEMORY_ENV_MARKER = "VERIFIVE_GPU_MEMORY_UTILIZATION"
-
-
-def integrate_model_cell(source: str) -> str:
-    """실행 환경의 GPU 메모리 설정을 원본 수정 없이 주입한다."""
-    if GPU_MEMORY_ENV_MARKER in source:
-        return source
-    return _replace_once(
-        source,
-        "gpu_memory_utilization=0.65,    # GPU 메모리의 65%까지만 vLLM이 사용 (나머지는 임베딩 모델 등을 위해 남김)",
-        'gpu_memory_utilization=float(os.environ.get("VERIFIVE_GPU_MEMORY_UTILIZATION", "0.65")),  # 실행 GPU에 맞게 실행기가 설정',
-        "vLLM GPU 메모리 설정",
-    )
 
 
 def integrate_environment_cell(source: str) -> str:
@@ -395,19 +381,6 @@ def integrate_service_notebook(notebook: dict[str, Any]) -> dict[str, Any]:
     environment_cell["source"] = environment_source.splitlines(keepends=True)
     environment_cell["outputs"] = []
     environment_cell["execution_count"] = None
-
-    model_matches = [
-        cell for cell in integrated.get("cells", [])
-        if cell.get("cell_type") == "code"
-        and MODEL_CELL_MARKER in "".join(cell.get("source", []))
-    ]
-    if len(model_matches) != 1:
-        raise ValueError(f"모델 적재 셀이 {len(model_matches)}건입니다")
-    model_cell = model_matches[0]
-    model_source = integrate_model_cell("".join(model_cell.get("source", [])))
-    model_cell["source"] = model_source.splitlines(keepends=True)
-    model_cell["outputs"] = []
-    model_cell["execution_count"] = None
 
     matches = [
         cell for cell in integrated.get("cells", [])

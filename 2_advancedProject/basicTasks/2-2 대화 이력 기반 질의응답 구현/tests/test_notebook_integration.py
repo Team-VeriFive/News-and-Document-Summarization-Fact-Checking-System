@@ -14,7 +14,6 @@ from unittest.mock import patch
 from followup.colab_service_runner import (
     COLAB_SECRET_NAMES,
     NOTEBOOK_RELATIVE_PATH,
-    _configure_gpu_memory,
     _preload_colab_secrets,
     run_service_notebook,
 )
@@ -77,36 +76,6 @@ class NotebookIntegrationTest(unittest.TestCase):
             source.index("importlib.reload(followup.conversation_job)"),
             source.index("from followup import ("),
         )
-
-    def test_model_memory_profile_is_runtime_configurable(self):
-        integrated = integrate_service_notebook(self.notebook)
-        model_cell = next(
-            cell for cell in integrated["cells"]
-            if cell.get("cell_type") == "code"
-            and "class RAGGenerator:" in "".join(cell.get("source", []))
-        )
-        source = "".join(model_cell["source"])
-        compile(source, "<integrated-model>", "exec")
-        self.assertIn('os.environ.get("VERIFIVE_GPU_MEMORY_UTILIZATION", "0.65")', source)
-        self.assertNotIn("gpu_memory_utilization=0.65,", source)
-        original = json.dumps(self.notebook, ensure_ascii=False)
-        self.assertIn("gpu_memory_utilization=0.65,", original)
-        self.assertNotIn("VERIFIVE_GPU_MEMORY_UTILIZATION", original)
-
-    def test_gpu_memory_profile_matches_t4_and_preserves_override(self):
-        for total_memory, expected in ((16 * 1024**3, "0.85"), (24 * 1024**3, "0.65")):
-            with self.subTest(total_memory=total_memory):
-                fake_torch = SimpleNamespace(cuda=SimpleNamespace(
-                    is_available=lambda: True,
-                    get_device_properties=lambda _: SimpleNamespace(total_memory=total_memory),
-                ))
-                with patch.dict(sys.modules, {"torch": fake_torch}), patch.dict(os.environ, {}, clear=False):
-                    os.environ.pop("VERIFIVE_GPU_MEMORY_UTILIZATION", None)
-                    _configure_gpu_memory()
-                    self.assertEqual(os.environ["VERIFIVE_GPU_MEMORY_UTILIZATION"], expected)
-                    os.environ["VERIFIVE_GPU_MEMORY_UTILIZATION"] = "0.91"
-                    _configure_gpu_memory()
-                    self.assertEqual(os.environ["VERIFIVE_GPU_MEMORY_UTILIZATION"], "0.91")
 
     def test_pipeline_reuses_known_article_ids_within_one_question(self):
         pipeline_cell = next(

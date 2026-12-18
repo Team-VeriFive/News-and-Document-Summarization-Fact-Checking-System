@@ -66,19 +66,6 @@ def _preload_colab_secrets():
     return userdata, original_get
 
 
-def _configure_gpu_memory() -> None:
-    """16 GB급 GPU에서는 14B AWQ 모델과 KV 캐시가 함께 적재되도록 조정한다."""
-    try:
-        import torch
-        if not torch.cuda.is_available():
-            return
-        total_memory = torch.cuda.get_device_properties(0).total_memory
-    except (ImportError, RuntimeError):
-        return
-    profile = "0.85" if total_memory <= 20 * 1024**3 else "0.65"
-    os.environ.setdefault("VERIFIVE_GPU_MEMORY_UTILIZATION", profile)
-
-
 def run_service_notebook(repo_root: str | Path, ipython: Any = None) -> None:
     """원본 파일을 저장하지 않고 각 코드 셀을 현재 Colab 커널에서 실행한다.
 
@@ -91,7 +78,6 @@ def run_service_notebook(repo_root: str | Path, ipython: Any = None) -> None:
         raise FileNotFoundError(f"서비스 노트북이 없습니다: {notebook_path}")
 
     os.environ["VERIFIVE_REPO_ROOT"] = str(root)
-    _configure_gpu_memory()
     if ipython is None:
         from IPython import get_ipython
         ipython = get_ipython()
