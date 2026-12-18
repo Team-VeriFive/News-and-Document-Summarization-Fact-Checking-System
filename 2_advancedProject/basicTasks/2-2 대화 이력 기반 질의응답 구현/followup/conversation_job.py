@@ -11,7 +11,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping, MutableMapping
 
-from .answer_quality import normalize_rag_result
+from .answer_quality import normalize_rag_result, supplement_forecast_answer
 from .query_rewriter import LLMFn
 from .service_integration import (
     ConversationRuntime,
@@ -136,6 +136,8 @@ class ConversationJobRunner:
             (self.clock() - started) * 1000,
             info,
         )
+        # 공개 UI 조립 시 복원되는 출처 문장까지 사용해 누락된 전망 근거를 보완한다.
+        result = supplement_forecast_answer(result)
         result["original_question"] = outcome.original_question
         result["search_query"] = outcome.search_query
         result["needs_clarification"] = False

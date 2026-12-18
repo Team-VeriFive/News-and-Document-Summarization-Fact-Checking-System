@@ -138,6 +138,21 @@ class ForecastCompletenessTest(unittest.TestCase):
         self.assertEqual(normalized["answer"], original)
         self.assertNotIn("forecast_evidence_supplemented", normalized)
 
+    def test_public_ui_answer_lines_receive_the_same_verbatim_supplement(self):
+        self.rag["answer_lines"] = [{
+            "text": "삼성전자의 주주환원이 주가 하락을 방어할 것으로 전망됩니다.",
+            "cites": [1],
+        }]
+        self.rag["insufficient"] = False
+
+        normalized = normalize_rag_result(self.rag, SENTINEL)
+
+        self.assertEqual(len(normalized["answer_lines"]), 2)
+        self.assertEqual(normalized["answer_lines"][-1], {
+            "text": self.evidence,
+            "cites": [1],
+        })
+
     def test_unrelated_or_unsupported_facts_are_not_invented(self):
         self.rag["question"] = "삼성전자의 HBM 공급 확대 소식을 알려줘."
         self.rag["sources"] = [{"number": 1, "snippets": ["HBM 공급이 확대됐다."]}]

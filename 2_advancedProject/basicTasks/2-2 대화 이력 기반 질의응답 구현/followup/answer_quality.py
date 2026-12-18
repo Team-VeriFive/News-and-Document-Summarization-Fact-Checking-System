@@ -104,13 +104,15 @@ def supplement_forecast_answer(rag: dict) -> dict:
     """금융 전망 답변에서 빠진 핵심 수치를 출처 문장 그대로 보완한다.
 
     모델에게 한 번 더 생성을 맡기지 않으므로 보완 과정에서 새 사실이나 수치를
-    만들지 않는다. 실제 근거에 없는 정보는 추가하지 않는다.
+    만들지 않는다. 실제 근거에 없는 정보는 추가하지 않는다. RAG 결과와
+    공개 UI 응답의 서로 다른 상태·출처 형식을 모두 지원한다.
     """
     answer = str(rag.get("answer", "")).strip()
     question = str(rag.get("question", ""))
     if (
         not answer
         or rag.get("insufficient_evidence")
+        or rag.get("insufficient")
         or not _FORECAST_QUERY.search(question)
         or not _FINANCE_QUERY.search(question)
     ):
@@ -146,6 +148,11 @@ def supplement_forecast_answer(rag: dict) -> dict:
         for number, _, sentence in selected
     ]
     rag["answer"] = answer + "\n" + "\n".join(supplements)
+    if isinstance(rag.get("answer_lines"), list):
+        rag["answer_lines"].extend({
+            "text": _CITATION.sub("", sentence).strip(),
+            "cites": [number],
+        } for number, _, sentence in selected)
     rag["forecast_evidence_supplemented"] = True
     validation = rag.get("validation")
     if isinstance(validation, dict):
