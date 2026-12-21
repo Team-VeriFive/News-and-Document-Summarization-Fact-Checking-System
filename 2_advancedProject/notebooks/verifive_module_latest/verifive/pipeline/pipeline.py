@@ -195,4 +195,6 @@ class EvidencePipeline:
             "keywords": got.question["keywords"], "queries": got.question["queries"],
             "found": len(fresh) + len(got.reused_article_ids), "new_articles": len(res.used),   # 수집 건수 / 새로 저장된 건수
             "failed": res.failed,                       # 청킹에 실패한 기사와 사유
+            # 추가: 이번 수집 결과 기사 ID(= URL) 전부 (새로 받은 기사 ∪ DB에 이미 있던 기사). 키워드 검색 대상
+            "article_ids": sorted({a.url for a in got.articles} | set(got.reused_article_ids)),
         }

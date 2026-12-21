@@ -7,16 +7,17 @@ class HybridSearchManager:
         self._vector = vector_searcher
         self._keyword = keyword_searcher
 
-    def search(self, query, article_ids=None,
-           top_k=4, candidate_k=8, min_score=0.3,       
+    # 변경: 벡터·키워드 검색 대상 기사를 따로 받습니다. (None이면 전체)
+    def search(self, query, vector_article_ids=None, keyword_article_ids=None,
+           top_k=4, candidate_k=8, min_score=0.3,
            vector_weight=0.7, keyword_weight=0.3):
 
         vector_hits = self._vector.search(
-            query, article_ids, candidate_k, min_score
+            query, vector_article_ids, candidate_k, min_score
         )
 
         keyword_hits = self._keyword.search(
-            query, VectorLoadManager().load(article_ids)["chunks"], article_ids, candidate_k
+            query, VectorLoadManager().load(keyword_article_ids)["chunks"], keyword_article_ids, candidate_k
         )
 
         combined = {}

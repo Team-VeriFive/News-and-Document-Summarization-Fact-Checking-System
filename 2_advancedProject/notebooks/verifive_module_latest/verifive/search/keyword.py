@@ -62,5 +62,5 @@ class KeywordSearchManager:
                 "retrieval_group": "related",
                 "source_type": "related",
             })
-
+        # 변경: 결과를 모두 모은 뒤 반환합니다. (기존에는 for 문 안에 있어 첫 결과만 반환)
         return results

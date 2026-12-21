@@ -65,3 +65,41 @@
 - HTML 문자열이 같은 것을 확인했습니다.
 - Python 파일 전부 문법 검사를 통과했고, 폴더 사이 import 연결을 확인했습니다. `pyproject.toml` 패키지 빌드도 확인했습니다.
 - 실제 Colab GPU, Neon, 네이버 API, ngrok 연결과 실제 모델 추론은 아직 실행하지 않았습니다.
+
+## 2026-12-20 업데이트
+
+이 절은 위 내용보다 우선합니다. 기준 원본이 2026-12-18 노트북(47개 셀, 커밋 b057a22)으로 바뀌었습니다. 자세한 내용은 [업데이트 로그](../업데이트%20로그/2026-12-20_모듈화_업데이트_로그.md)를 봅니다.
+
+### 실행
+
+- 1번 셀 설치 목록에 `psycopg-pool`이 추가되었습니다 (DB 연결 풀).
+- ngrok 복구 셀(CELL 23-1~3)은 `run.ipynb`에서 지웠습니다. 위 "실행" 4번은 해당하지 않습니다.
+- `.env` 읽기는 그대로입니다 (`MyDrive/secrets/.env`).
+
+### 분리 위치 추가·변경
+
+| 원본 셀 | 분리 파일 |
+|---|---|
+| 셀 26 `EvidenceSearchManager` (기사·브리핑 검색 결과 합치기) | `verifive/search/evidence.py` (새 파일) |
+| cell 23의 `ASK_CONFIG` | `verifive/search/evidence.py` (`server.py`가 import, 순환 import를 피하기 위함) |
+| cell 23의 대화기록 (`save_answer`, `list_history`, `get_history_item`, `/api/history`) | `verifive/service/server.py` |
+| cell 23 HTML의 대화기록 탭 | `verifive/service/index.html` |
+| CELL 23-1, 23-2, 23-3 | 옮기지 않음 (노트북에서도 주석 처리) |
+
+### 바뀐 동작
+
+- 답변 근거 검색이 `VectorSearchManager.search()`에서 `EvidenceSearchManager.search(text, info["article_ids"])`로 바뀌었습니다. 기사는 하이브리드 검색(벡터는 DB 전체, 키워드는 이번 질문의 수집 기사)으로 찾고, 브리핑은 벡터 검색으로 찾아 합칩니다.
+- 키워드·하이브리드 검색이 서비스에 연결되었습니다.
+- 질문과 답변이 `evaluation.questions`에 저장되고, 화면의 "대화기록" 탭에서 다시 볼 수 있습니다.
+- DB 연결은 연결 풀을 씁니다. DB 전체 벡터 검색은 HNSW 인덱스 쿼리를 씁니다.
+
+### 옮기지 않은 것 (추가)
+
+- 노트북에 주석으로 남은 옛 코드 (기존 `index.html`의 `compareDb`·`dbBox` 주석 코드도 지움)
+- `.env.example` 읽기, `uuid6` 설치, `uuid7`·`dict_row` import
+
+### 검증
+
+- 바뀐·추가된 함수·클래스 21개를 노트북과 AST 비교해 모두 같았습니다. `index.html`은 지운 주석 코드 줄만 다릅니다.
+- 문법 검사, import 연결, 패키지 빌드(`.py` 33개, `index.html` 포함)를 확인했습니다.
+- Colab·Neon 실제 실행은 아직 하지 않았습니다.
