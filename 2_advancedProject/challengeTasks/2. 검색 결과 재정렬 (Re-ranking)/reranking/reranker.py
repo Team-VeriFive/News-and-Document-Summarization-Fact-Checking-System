@@ -154,7 +154,7 @@ class CrossEncoderReranker:
 
 
 class SearchDBReranker:
-    """pgvector 검색기와 최신 ``search(query)`` 검색기를 지원하는 재정렬 어댑터."""
+    """pgvector·기사/브리핑 결합 검색기를 현재 호출 계약 그대로 재정렬한다."""
 
     def __init__(
         self,
@@ -172,6 +172,11 @@ class SearchDBReranker:
             )
         parameters = tuple(inspect.signature(self._search_db).parameters)
         self._query_only = search_db is None and parameters == ("query",)
+        self._keyword_article_ids = (
+            search_db is None
+            and "keyword_article_ids" in parameters
+            and "article_ids" not in parameters
+        )
         self.reranker = reranker
         self.candidate_k = _positive_int("candidate_k", candidate_k)
 
@@ -195,9 +200,15 @@ class SearchDBReranker:
         query = _validate_query(query)
         top_k = _positive_int("top_k", top_k)
         if self._query_only:
-            # 최신 EvidenceSearchManager는 기사·브리핑 후보를 자체 설정으로 조합한다.
-            # 지원하지 않는 필터 인자를 억지로 넘기지 않고 그 결과를 재정렬한다.
+            # 기사·브리핑 후보를 자체 설정으로 조합하는 구버전 결합 검색기.
             candidates = self._search_db(query)
+        elif self._keyword_article_ids:
+            # 최신 EvidenceSearchManager는 키워드 검색 대상 기사만 외부에서 받는다.
+            # top_k/min_score는 이 검색기의 자체 설정을 사용하므로 지원하지 않는 인자를 넘기지 않는다.
+            candidates = self._search_db(
+                query=query,
+                keyword_article_ids=article_ids,
+            )
         else:
             if self.candidate_k < top_k:
                 raise ValueError("candidate_k는 top_k보다 크거나 같아야 합니다.")
