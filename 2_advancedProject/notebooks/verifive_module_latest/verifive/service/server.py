@@ -13,19 +13,21 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 from pyngrok import ngrok, conf
+from psycopg.types.json import Jsonb   # 답변 dict를 JSONB 컬럼에 넣을 때 사용
 
+from ..database import DATABASE
 from ..embedding import (create_model, init_configs_from_model, check_config_ids,
                          CHUNK_CONFIG, EMBEDDING_CONFIG, ArticleChunker, ChunkEmbedder)
 from ..pipeline import EvidencePipeline, NaverNewsSource, VectorRepository
 from ..rag import _get_generator, CITATION, CITATION_BLOCK
-from ..search import VectorSearchManager
+# ASK_CONFIG는 search/evidence.py에 정의되어 있습니다. (EvidenceSearchManager도 같은 값을 읽음)
+from ..search import EvidenceSearchManager, ASK_CONFIG
 
 # ──────────────── 요청 모델·설정 ────────────────
 class AskInput(BaseModel):
     question: str
     compare: bool = False      # True면 근거 없는 일반 LLM 답변도 함께 생성
 
-ASK_CONFIG = {"related_top_k": 4, "related_min_score": 0.2}   # CELL 16와 같은 값
 SNIPPET_CHARS = 220              # 결과창에 보여 줄 참조 구절 길이
 MAX_QUESTION_CHARS = 2000
 
@@ -116,11 +118,9 @@ def _answer_question(job_id, text, compare):
     # 누적 DB의 청크를 검색
     _set(job_id, percent=80, stage="관련 구절 검색 중")
     # pgvector로 검색. 전체 벡터 불러오기·병합 없음.
-    retrieved = vector_search_manager.search(
-        query=text,
-        top_k=ASK_CONFIG["related_top_k"],
-        min_score=ASK_CONFIG["related_min_score"],
-    )
+    # 변경: 기사·브리핑을 검색해 합친 결과를 받습니다. (개수·기준 점수는 ASK_CONFIG)
+    # 변경: 키워드 검색 대상으로 이번 질문의 수집 기사 ID(= URL)를 넘깁니다.
+    retrieved = vector_search_manager.search(text, info["article_ids"])
 
     # 근거 기반 답변 (근거가 없으면 모델을 호출하지 않고 '근거 부족' 반환)
     _set(job_id, percent=85, stage="근거 기반 답변 생성 중 (첫 실행은 모델 적재로 오래 걸릴 수 있습니다)")
@@ -213,6 +213,8 @@ def _run_job(job_id, text, compare):
 
     _set(job_id, percent=98, stage="사실 여부 판정 중")
     result["claim_verdict"] = _judge_claim(text, rag, result)   # ⭕/❌/🔺 배지
+
+    save_answer(text, result)    # 질문 원문과 결과를 함께 저장
 
     _set(job_id, status="done", percent=100, stage="완료", result=result)
 
@@ -310,6 +312,52 @@ def _to_ui_payload(rag, retrieved, plain, elapsed_ms, info):
         "plain_answer": plain.get("answer") if plain else None,      # 일반 LLM 비교 답변
     }
 
+#============ DB에 답변 저장 ====================
+def save_answer(question_text, result: dict):
+    """질문+답변을 한 행으로 INSERT. public_id는 DB 기본값(uuidv7)이 채운다."""
+    verdict = (result.get("claim_verdict") or {}).get("verdict")
+    try:
+        with DATABASE.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO evaluation.questions (question_text, answer_json, verdict)
+                   VALUES (%s, %s, %s)""",
+                (question_text, Jsonb(result), verdict),
+            )
+    except Exception as exc:
+        import traceback
+        traceback.print_exc()
+        print(f"⚠ 답변 DB 저장 실패: {exc}")
+
+
+def list_history(limit=50):
+    """대화기록 목록 (최신순). 날짜는 UUID v7에서 추출한다."""
+    with DATABASE.connect() as conn, conn.cursor() as cur:
+        cur.execute(
+            """SELECT public_id, question_text, verdict,
+                      uuid_extract_timestamp(public_id) AS created_at
+               FROM evaluation.questions
+               WHERE answer_json IS NOT NULL
+               ORDER BY public_id DESC LIMIT %s""",
+            (limit,),
+        )
+        return [
+            {"id": str(r[0]), "question": r[1], "verdict": r[2], "created_at": r[3].isoformat()}
+            for r in cur.fetchall()
+        ]
+
+
+def get_history_item(public_id):
+    """기록 하나의 질문과 전체 답변."""
+    with DATABASE.connect() as conn, conn.cursor() as cur:
+        cur.execute(
+            """SELECT question_text, answer_json FROM evaluation.questions
+               WHERE public_id = %s""",
+            (public_id,),
+        )
+        row = cur.fetchone()
+        return {"question": row[0], "result": row[1]} if row else None
+
+
 
 # ──────────────── FastAPI ────────────────
 app = FastAPI()
@@ -353,6 +401,17 @@ def ask_status(job_id: str):
         raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
     return job
 
+@app.get("/api/history")
+def api_history():
+    return list_history()
+
+@app.get("/api/history/{public_id}")
+def api_history_item(public_id: uuid.UUID):
+    item = get_history_item(public_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="기록을 찾을 수 없습니다.")
+    return item
+
 
 # ──────────────── 실행: 파이프라인 조립 → 서버·ngrok 실행 → 메인 스레드 작업 처리 ────────────────
 # 노트북에서는 셀을 실행하면 바로 돌던 코드입니다. import만으로 서버가 뜨지 않도록 함수 안에 두고, run.ipynb에서 호출합니다.
@@ -363,7 +422,8 @@ def run_server():
     repository = pipeline.repository
 
     # 벡터 검색 객체 생성
-    vector_search_manager = VectorSearchManager(model)
+    # 변경: 기사·브리핑 검색과 합치기를 하는 객체 생성 (안에서 VectorSearchManager를 만듦)
+    vector_search_manager = EvidenceSearchManager(model)
 
     # ──────────────── 서버 실행 및 ngrok 터널링 ────────────────
     # 셀을 다시 실행했을 때 이전 서버가 남아 있으면 종료시켜 포트 충돌을 막는다

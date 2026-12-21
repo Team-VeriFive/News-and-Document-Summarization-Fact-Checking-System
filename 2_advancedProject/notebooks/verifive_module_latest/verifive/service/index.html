@@ -207,6 +207,13 @@
             .verdict.FALSE { background: #fdecea; border-color: #f2b8b5; color: #8c1d18 }
             .verdict.INSUFFICIENT { background: #fff6e0; border-color: #f0d58a; color: #6b4e00 }
             .progress-box { margin-top: 0; text-align: left }
+            .hist-item { display:flex; gap:12px; align-items:center; width:100%; text-align:left;
+             background:var(--panel); border:1px solid var(--line); border-radius:8px;
+             padding:14px 16px; margin-bottom:10px }
+            .hist-item:hover { border-color: var(--green); background:#fff }
+            .hist-q { flex:1; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+            .hist-date { color:var(--muted); font-size:12px; flex-shrink:0 }
+            .hist-empty { color:var(--muted); text-align:center; padding:40px 0 }
         </style>
     </head>
     <body>
@@ -224,6 +231,7 @@
             <aside>
                 <nav class="nav">
                     <button id="navQa" class="active" onclick="switchTab('qa')">▤ 질의응답</button>
+                    <button id="navHistory" onclick="switchTab('history')">🕘 대화기록</button>
                     <button id="navGuide" onclick="switchTab('guide')">📘 연결가이드</button>
                 </nav>
             </aside>
@@ -248,13 +256,19 @@
                             <label class="check">
                                 <input id="compare" type="checkbox" >RAG를 사용하지 않은 답변
                             </label>
-                            <!-- <label class="check">
-                                <input id="compareDb" type="checkbox" >RAG를 사용한 답변
-                            </label> -->
                             <button class="primary" id="generateButton" type="submit">➤ 근거 수집 및 답변 생성</button>
                         </div>
                     </form>
                 </section>
+
+                <section id="history" class="page">
+                <div class="hero">
+                 <div class="eyebrow">HISTORY</div>
+                 <h1>지난 질문과 답변</h1>
+                 <p>질문을 누르면 당시의 답변과 출처를 다시 볼 수 있습니다.</p>
+                     </div>
+                     <div id="historyList"></div>
+                      </section>
 
                 <!-- 2. 연결가이드 화면 -->
                 <section id="guide" class="page">
@@ -318,11 +332,6 @@
                 <div id="answerBox" class="answer-box"></div>
                 <div id="checkErrors" class="notice warn" hidden></div>
 
-                <!-- <div id="dbBox" hidden style="margin-top: 20px;">
-                    <h3>RAG 를 사용한 답변(DB에 없으면 실시간 답변만 생성)</h3>
-                    <div class="answer-box"><p id="dbText" class="pre" style="margin:0"></p></div>
-                    <p id="dbMeta" class="src-meta"></p>
-                </div> -->
 
                 <div id="plainBox" hidden style="margin-top: 20px;">
                     <h3>RAG 를 사용하지 않은 답변</h3>
@@ -339,13 +348,59 @@
         <script>
             const $ = id => document.getElementById(id);
 
-            const TABS = { qa: 'navQa', guide: 'navGuide' };
-            function switchTab(tabName) {
-                Object.keys(TABS).forEach(name => {
-                    $(name).classList.toggle('active', name === tabName);
-                    $(TABS[name]).classList.toggle('active', name === tabName);
-                });
-            }
+            const TABS = { qa: 'navQa', history: 'navHistory', guide: 'navGuide' };
+function switchTab(tabName) {
+    Object.keys(TABS).forEach(name => {
+        $(name).classList.toggle('active', name === tabName);
+        $(TABS[name]).classList.toggle('active', name === tabName);
+    });
+    if (tabName === 'history') loadHistory();
+}
+
+const VERDICT_EMOJI = { TRUE: '⭕', FALSE: '❌', INSUFFICIENT: '🔺' };
+
+async function loadHistory() {
+    const list = $('historyList');
+    list.replaceChildren(el('div', 'hist-empty', '불러오는 중...'));
+    try {
+        const res = await fetch('/api/history');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const items = await res.json();
+        list.replaceChildren();
+        if (!items.length) {
+            list.appendChild(el('div', 'hist-empty', '아직 대화기록이 없습니다.'));
+            return;
+        }
+        items.forEach(it => {
+            const b = el('button', 'hist-item');
+            b.type = 'button';
+            b.appendChild(el('span', null, VERDICT_EMOJI[it.verdict] || '💬'));
+            b.appendChild(el('span', 'hist-q', it.question));
+            b.appendChild(el('span', 'hist-date', new Date(it.created_at).toLocaleString('ko-KR')));
+            b.addEventListener('click', () => openHistory(it.id));
+            list.appendChild(b);
+        });
+    } catch (e) {
+        list.replaceChildren(el('div', 'hist-empty', '❌ 기록을 불러오지 못했습니다.'));
+    }
+}
+
+async function openHistory(id) {
+    $('loadingState').hidden = true;
+    $('errorState').hidden = true;
+    $('result').hidden = true;
+    $('resultDialog').showModal();
+    try {
+        const res = await fetch('/api/history/' + id);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const item = await res.json();
+        renderResult(item.result);
+        $('result').hidden = false;
+    } catch (e) {
+        $('errorState').textContent = '❌ 기록을 불러오지 못했습니다.';
+        $('errorState').hidden = false;
+    }
+}
 
             $('question').addEventListener('input', () => {
                 $('charCount').textContent = $('question').value.length.toLocaleString() + ' / 2,000';
@@ -471,17 +526,6 @@
                 $('plainBox').hidden = !data.plain_answer;
                 if (data.plain_answer) $('plainText').textContent = data.plain_answer;
 
-                // RAG 를 사용한 답변
-                // $('dbBox').hidden = !data.db_only;
-                // if (data.db_only) {
-                    // $('dbText').textContent = data.db_only.answer;
-                    // $('dbMeta').textContent = data.db_only.insufficient
-                        // ? data.db_only.insufficient_reason
-                        // : data.db_only.sources.map(s =>
-                            // '[근거 ' + s.number + '] ' + (s.published_at || '날짜 미확인') + ' ' + (s.press || '') + ' · ' + s.title
-                        // ).join('  /  ');
-                // }
-
                 // 출처 목록
                 const list = $('sourceList');
                 list.replaceChildren();
@@ -534,15 +578,15 @@
                     const res = await fetch('/api/ask', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        // body: JSON.stringify({ question: question, compare: $('compare').checked, compare_db: $('compareDb').checked })
                         body: JSON.stringify({ question: question, compare: $('compare').checked })
                     });
                     let data = null;
                     try { data = await res.json(); } catch (_) { /* JSON이 아닌 응답 */ }
                     if (!res.ok) throw new Error((data && data.detail) || ('서버 오류 (HTTP ' + res.status + ')'));
-
+                    
                     const result = await pollAsk(data.job_id);
                     renderResult(result);
+                    loadHistory();      // ← 추가: 새 기록을 목록에 반영
                     $('loadingState').hidden = true;
                     $('result').hidden = false;
                 } catch (error) {

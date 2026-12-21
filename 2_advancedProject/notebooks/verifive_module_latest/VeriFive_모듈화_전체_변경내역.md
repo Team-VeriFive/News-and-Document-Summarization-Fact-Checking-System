@@ -2396,3 +2396,618 @@ run_server()
 | 41 | 1–2 | `run.ipynb 셀 7` | 1–2 | 동일 |
 | 42 | 1–2 | `run.ipynb 셀 8` | 1–2 | 동일 |
 | 43 | 1–2 | `run.ipynb 셀 9` | 1–2 | 동일 |
+
+## 8. 2026-12-20 업데이트
+
+이 절은 위 0~7절과 부록보다 우선합니다. 위 절들은 2026-12-15 노트북(43개 셀) 기준이며 고치지 않았습니다. 이 절은 2026-12-18 노트북(47개 셀, 커밋 b057a22)에 맞춘 업데이트만 적습니다. 설명은 [업데이트 로그](../업데이트%20로그/2026-12-20_모듈화_업데이트_로그.md)를 봅니다.
+
+### 8.1 바뀐 파일
+
+| 파일 | 변화 |
+|---|---|
+| `verifive/database/connection.py` | 연결 풀(`ConnectionPool`, 잠금, 처음 `connect()` 때 생성). `import psycopg` 삭제 |
+| `verifive/storage/loader.py` | `load(article_ids=None, with_embedding=False)`, 파일 맨 위 설명을 노트북 CELL 14와 같게 |
+| `verifive/search/vector.py` | `search()`에 `article_ids is None`일 때 HNSW 쿼리, `search_briefings()` 추가 |
+| `verifive/search/keyword.py` | `return results` 위 설명 주석 한 줄 |
+| `verifive/search/hybrid.py` | `search(query, vector_article_ids=None, keyword_article_ids=None, ...)` |
+| `verifive/search/evidence.py` | 새 파일: `EvidenceSearchManager`, `ASK_CONFIG` |
+| `verifive/search/__init__.py` | 공개 이름 `EvidenceSearchManager`, `ASK_CONFIG` 추가 |
+| `verifive/collect/collect.py` | `RETURNING public_id`, 결과에 `question_id`, 실패 시 traceback |
+| `verifive/pipeline/pipeline.py` | `run()` 반환에 `"article_ids"` |
+| `verifive/service/server.py` | `EvidenceSearchManager` 연결, `ASK_CONFIG` import, 대화기록 함수·API, `_run_job`에서 `save_answer` |
+| `verifive/service/index.html` | 대화기록 탭·CSS·JS 추가, 주석 처리된 옛 코드 삭제 |
+| `run.ipynb` | 설치 목록에 `psycopg-pool`, ngrok 복구 셀 4개(마크다운 1 + 코드 3) 삭제 |
+
+### 8.2 함수·클래스 비교 (노트북 12-18 버전과 AST 비교, 주석 제외)
+
+| 정의 | 위치 | 비교 |
+|---|---|---|
+| `DatabaseConnectionManager` (`__init__`, `connect`) | `database/connection.py` | AST 동일 |
+| `VectorLoadManager.load` | `storage/loader.py` | AST 동일 |
+| `VectorSearchManager.search` | `search/vector.py` | AST 동일 |
+| `VectorSearchManager.search_briefings` | `search/vector.py` | AST 동일 (새 메서드) |
+| `KeywordSearchManager.search` | `search/keyword.py` | AST 동일 |
+| `HybridSearchManager.search` | `search/hybrid.py` | AST 동일 |
+| `EvidenceSearchManager` (`__init__`, `search`) | `search/evidence.py` | AST 동일 (새 클래스) |
+| `collect_articles` | `collect/collect.py` | AST 동일 |
+| `EvidencePipeline.run` | `pipeline/pipeline.py` | AST 동일 |
+| `AskInput`, `_answer_question`, `_run_job` | `service/server.py` | AST 동일 |
+| `save_answer`, `list_history`, `get_history_item` | `service/server.py` | AST 동일 (새 함수) |
+| `api_history`, `api_history_item` | `service/server.py` | AST 동일 (새 엔드포인트) |
+
+위 21개 외에 노트북과 다른 정의는 위 3장의 "다름"·"이름 변경" 항목과 같습니다 (`_load`→`load`, `_generate`→`generate`, `NaverNewsSource`, `VectorStoreManager.save`, `index`).
+
+상수: `ASK_CONFIG`는 노트북 cell 23의 값과 같습니다. 위치만 `search/evidence.py`입니다.
+
+### 8.3 노트북과 다른 점 (이번 업데이트)
+
+1. `ASK_CONFIG` 위치: cell 23 → `search/evidence.py` (`server.py`가 import). 순환 import를 피하기 위함 (사용자 결정).
+2. `collect/collect.py` 첫 줄 `# CELL 9. 질문 → 관련 기사 수집 (collect_articles 정의)`을 남김. 노트북에서는 지워짐 (사용자에게 묻지 않고 정함, 맞출지 미정).
+3. `database/connection.py`에 `import psycopg` 없음. 노트북에는 있음 (사용자에게 묻지 않고 정함, 맞출지 미정).
+4. 옮기지 않음 (사용자 결정): 주석 처리된 옛 코드, `.env.example` 읽기, `uuid6` 설치·`uuid7`·`dict_row` import, CELL 23-1~3과 제목 마크다운, 브리핑 수집 코드.
+
+### 8.4 run.ipynb 셀 구성 (업데이트 후)
+
+| run.ipynb 셀 | 종류 | 첫 줄 | 변화 |
+|---:|---|---|---|
+| 1 | markdown | # VeriFive 서비스 실행 (모듈 버전) | 없음 |
+| 2 | code | # CELL 1. … | 설치 줄 끝에 `psycopg-pool   # 변경: 연결 풀 추가` |
+| 3 | code | # CELL 2. Drive 마운트·.env 읽기·실행 환경 설정 | 없음 |
+| 4 | code | # CELL 20. Generator 실행 … | 없음 |
+| 5 | code | # cell 23. UI 서버 실행 | 없음 |
+| (6~9) | markdown·code | ## **중복 토큰에러시 실행해주세요**, # CELL 23-1~3 | 삭제 |
+
+바뀐 설치 줄 원문:
+
+이전
+````python
+%pip install -q -c /tmp/keep.txt beautifulsoup4 lxml pandas sentence-transformers vllm transformers tokenizers huggingface-hub nvidia-cutlass-dsl cuda-python pyngrok fastapi uvicorn "psycopg[binary]" pgvector python-dotenv bm25s kiwipiepy
+````
+
+이후
+````python
+%pip install -q -c /tmp/keep.txt beautifulsoup4 lxml pandas sentence-transformers vllm transformers tokenizers huggingface-hub nvidia-cutlass-dsl cuda-python pyngrok fastapi uvicorn "psycopg[binary]" pgvector python-dotenv bm25s kiwipiepy psycopg-pool   # 변경: 연결 풀 추가
+````
+
+### 8.5 행 단위 변경 원문
+
+업데이트 전 모듈(마지막 커밋 77294e3)과 업데이트 후 파일의 차이입니다. `-`는 빠진 행, `+`는 추가된 행입니다 (`git diff -U0` 출력 그대로). `search/evidence.py`는 새 파일이라 전체가 추가된 행입니다.
+
+#### `verifive/database/connection.py`
+
+````diff
+@@ -2,0 +3 @@ import os
++import threading                          # 추가: 풀을 한 번만 만들기 위한 잠금
+@@ -5 +5,0 @@ from contextlib import contextmanager
+-import psycopg
+@@ -6,0 +7 @@ from pgvector.psycopg import register_vector
++from psycopg_pool import ConnectionPool   # 추가: 연결 재사용(연결 풀)
+@@ -17,0 +19,2 @@ class DatabaseConnectionManager:
++        self.__pool = None                   # 추가: 연결 풀 (처음 connect() 때 만듦)
++        self.__pool_lock = threading.Lock()  # 추가: 두 스레드가 동시에 풀을 만들지 않게 함
+@@ -21,2 +24,12 @@ class DatabaseConnectionManager:
+-        with psycopg.connect(**self.__connection_info) as conn:
+-            register_vector(conn)
++        # 변경: 매번 새 연결을 여는 대신 연결 풀에서 꺼내 쓰고 돌려줍니다.
++        #       블록이 끝나면 commit(오류 시 rollback)하는 동작은 기존과 같습니다.
++        with self.__pool_lock:
++            if self.__pool is None:
++                self.__pool = ConnectionPool(
++                    kwargs=self.__connection_info,          # 접속 정보 (기존과 같음)
++                    min_size=1, max_size=4,                 # 평소 1개 유지, 동시에 쓰면 4개까지
++                    configure=register_vector,              # 새 연결마다 pgvector 타입 등록 (기존과 같음)
++                    check=ConnectionPool.check_connection,  # 꺼낼 때 연결 확인 (Neon이 닫은 연결이면 새로 연결)
++                    open=True,                              # 만들면서 바로 열기 (지정하지 않으면 경고, 이후 버전은 기본값 False)
++                )
++        with self.__pool.connection() as conn:
+````
+
+#### `verifive/storage/loader.py`
+
+````diff
+@@ -1 +1 @@
+-# CELL 14. VectorLoadManager — PostgreSQL 저장 데이터 불러오기 (수동 호출용)
++# CELL 14. VectorLoadManager — PostgreSQL 저장 데이터 불러오기
+@@ -4,2 +4,2 @@
+-#   ➔ Drive 파일 복원 대신 Neon에서 저장된 청크·메타데이터를 조회합니다.
+-#   ➔ 외부에서 load()를 명시적으로 호출할 때만 동작합니다.
++#   ➔ Neon에서 저장된 청크·메타데이터를 조회합니다.
++#   ➔ 하이브리드 검색(HybridSearchManager)이 키워드 검색용 청크를 불러올 때 호출합니다.
+@@ -8,2 +8,4 @@
+-# - load(self, article_ids=None)
+-#   ➔ article_ids: 기사 URL 목록. None이면 전체 데이터, 빈 목록이면 빈 저장소입니다.
++# - load(self, article_ids=None, with_embedding=False)
++#   ➔ article_ids: 기사 URL 목록. None이면 전체 데이터, 빈 목록이면 빈 결과입니다.
++#   ➔ with_embedding: True면 news.embeddings도 JOIN해 embedding_token_count를 함께 가져옵니다.
++#      False(기본)면 JOIN하지 않고, 청크에 embedding_token_count 키를 넣지 않습니다.
+@@ -11,2 +13 @@
+-#   ➔ chunks, chunk_ids를 반환합니다. (변경: dimension, embedding_model 제외)
+-#   ➔ 서버 초기화·신규 저장·벡터 검색에서는 이 클래스를 호출하지 않습니다.
++#   ➔ {"chunks", "chunk_ids"}를 반환합니다. (변경: dimension, embedding_model 제외)
+@@ -20 +21 @@ class VectorLoadManager:
+-    """공개 인터페이스: load(article_ids=None) -> vector_store."""
++    """공개 인터페이스: load(article_ids=None, with_embedding=False) -> {"chunks", "chunk_ids"}."""
+@@ -22 +23 @@ class VectorLoadManager:
+-    def load(self, article_ids=None):
++    def load(self, article_ids=None, with_embedding=False):
+@@ -24,7 +25,7 @@ class VectorLoadManager:
+-        sql = """
+-            SELECT c.chunk_id, a.url, c.chunk_index, c.chunk_text,
+-                   c.token_count, e.embedding_token_count, a.title, a.press, a.published_at
+-            FROM news.embeddings e
+-            JOIN news.chunks c ON c.chunk_id = e.chunk_id
+-            JOIN news.articles a ON a.article_id = c.article_id
+-        """
++        # 변경: with_embedding일 때만 news.embeddings를 JOIN합니다. (embedding_token_count는 마지막 열)
++        columns = "c.chunk_id, a.url, c.chunk_index, c.chunk_text, c.token_count, a.title, a.press, a.published_at"
++        joins = "FROM news.chunks c JOIN news.articles a ON a.article_id = c.article_id"
++        if with_embedding:
++            columns += ", e.embedding_token_count"
++            joins += " JOIN news.embeddings e ON e.chunk_id = c.chunk_id"
++        sql = f"SELECT {columns} {joins}"
+@@ -44 +45,3 @@ class VectorLoadManager:
+-        for chunk_id, url, number, text, tokens, embedding_tokens, title, press, published_at in rows:
++        # 변경: 열 순서가 바뀌었습니다. embedding_token_count는 with_embedding일 때만 마지막 열로 옵니다.
++        for row in rows:
++            chunk_id, url, number, text, tokens, title, press, published_at = row[:8]
+@@ -48,3 +51,5 @@ class VectorLoadManager:
+-            chunks.append({"chunk_id": str(chunk_id), "article_id": url, "chunk_index": number,
+-                           "text": text, "token_count": tokens, "embedding_token_count": embedding_tokens,
+-                           "metadata": metadata})
++            chunk = {"chunk_id": str(chunk_id), "article_id": url, "chunk_index": number,
++                     "text": text, "token_count": tokens, "metadata": metadata}
++            if with_embedding:
++                chunk["embedding_token_count"] = row[8]
++            chunks.append(chunk)
+````
+
+#### `verifive/search/vector.py`
+
+````diff
+@@ -73,0 +74,20 @@ class VectorSearchManager:
++        # 추가: article_ids가 없으면 HNSW 인덱스를 타는 쿼리로 검색합니다. (있으면 위의 기존 정확 검색 그대로)
++        #   인덱스(news_embeddings_hnsw_ip)와 같은 식(embedding::vector(1024) <#> 질문)으로 정렬해야 인덱스를 탑니다.
++        #   인덱스로 상위 K개 청크를 먼저 고른 뒤 조인합니다. 반환 열·점수·정렬은 기존과 같습니다.
++        if allowed is None:
++            sql = """
++                WITH nearest AS MATERIALIZED (
++                    SELECT e.chunk_id, e.embedding_token_count,
++                           -(e.embedding::vector(1024) <#> %s) AS score
++                    FROM news.embeddings e
++                    ORDER BY e.embedding::vector(1024) <#> %s
++                    LIMIT %s
++                )
++                SELECT c.chunk_id, a.url, c.chunk_index, c.chunk_text, c.token_count,
++                       n.embedding_token_count, a.title, a.press, a.published_at, n.score
++                FROM nearest n
++                JOIN news.chunks c ON c.chunk_id = n.chunk_id
++                JOIN news.articles a ON a.article_id = c.article_id
++                ORDER BY n.score DESC, c.chunk_id
++            """
++            params = [query_embedding[0], query_embedding[0], top_k]
+@@ -89,0 +110,48 @@ class VectorSearchManager:
++
++    def search_briefings(self, query, top_k=4, min_score=0.2):
++        """추가: 정부 브리핑 청크를 pgvector로 검색합니다. search()와 같은 방식이며 테이블만 press_briefings입니다."""
++        # search()와 같은 입력 조건과 질문 임베딩 방식을 사용합니다.
++        if not isinstance(query, str) or not query.strip():
++            raise ValueError("query는 비어 있지 않은 문자열이어야 합니다.")
++        if not isinstance(top_k, int) or isinstance(top_k, bool) or top_k < 1:
++            raise ValueError("top_k는 1 이상의 정수여야 합니다.")
++
++        query_embedding = self.__model.encode([query.strip()], convert_to_numpy=True, show_progress_bar=False).astype("float32")
++        norm = np.linalg.norm(query_embedding)
++        if norm:
++            query_embedding /= norm
++        # 브리핑은 질문별 수집이 없으므로 전체 브리핑에서 검색합니다.
++        # 변경: HNSW 인덱스(press_briefings_embeddings_hnsw_ip)를 타는 쿼리로 검색합니다.
++        #   인덱스와 같은 식(embedding::vector(1024) <#> 질문)으로 정렬해야 인덱스를 탑니다.
++        #   인덱스로 상위 K개 청크를 먼저 고른 뒤 조인합니다. 반환 열·점수·정렬은 기존과 같습니다.
++        sql = """
++            WITH nearest AS MATERIALIZED (
++                SELECT e.chunk_id, e.embedding_token_count,
++                       -(e.embedding::vector(1024) <#> %s) AS score
++                FROM press_briefings.embeddings e
++                ORDER BY e.embedding::vector(1024) <#> %s
++                LIMIT %s
++            )
++            SELECT c.chunk_id, t.url, c.chunk_index, c.chunk_text, c.token_count,
++                   n.embedding_token_count, t.title, t.press, t.published_at, n.score
++            FROM nearest n
++            JOIN press_briefings.chunks c ON c.chunk_id = n.chunk_id
++            JOIN press_briefings.transcripts t ON t.transcript_id = c.transcript_id
++            ORDER BY n.score DESC, c.chunk_id
++        """
++        with DATABASE.connect() as conn, conn.cursor() as cur:
++            cur.execute(sql, [query_embedding[0], query_embedding[0], top_k])   # 변경: 질문 벡터를 점수·정렬에 두 번 사용
++            rows = cur.fetchall()
++
++        # 결과 형식은 search()와 같습니다. (article_id 자리에는 브리핑 URL)
++        results = []
++        for chunk_id, url, number, text, tokens, embedding_tokens, title, press, published_at, score in rows:
++            if score < min_score:
++                break
++            metadata = {"title": title, "url": url, "press": press,
++                        "published_at": published_at.astimezone(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S") if published_at is not None else None}
++            results.append({**metadata, "chunk_id": str(chunk_id), "article_id": url,
++                            "chunk_index": number, "text": text, "token_count": tokens,
++                            "embedding_token_count": embedding_tokens, "metadata": metadata,
++                            "score": float(score), "retrieval_group": "related", "source_type": "related"})
++        return results
+````
+
+#### `verifive/search/keyword.py`
+
+````diff
+@@ -65 +65 @@ class KeywordSearchManager:
+-
++        # 변경: 결과를 모두 모은 뒤 반환합니다. (기존에는 for 문 안에 있어 첫 결과만 반환)
+````
+
+#### `verifive/search/hybrid.py`
+
+````diff
+@@ -10,2 +10,3 @@ class HybridSearchManager:
+-    def search(self, query, article_ids=None,
+-           top_k=4, candidate_k=8, min_score=0.3,       
++    # 변경: 벡터·키워드 검색 대상 기사를 따로 받습니다. (None이면 전체)
++    def search(self, query, vector_article_ids=None, keyword_article_ids=None,
++           top_k=4, candidate_k=8, min_score=0.3,
+@@ -15 +16 @@ class HybridSearchManager:
+-            query, article_ids, candidate_k, min_score
++            query, vector_article_ids, candidate_k, min_score
+@@ -19 +20 @@ class HybridSearchManager:
+-            query, VectorLoadManager().load(article_ids)["chunks"], article_ids, candidate_k
++            query, VectorLoadManager().load(keyword_article_ids)["chunks"], keyword_article_ids, candidate_k
+````
+
+#### `verifive/search/__init__.py`
+
+````diff
+@@ -1 +1 @@
+-"""벡터·키워드·하이브리드 검색 (노트북 CELL 15, 키워드 검색·하이브리드검색 셀)."""
++"""벡터·키워드·하이브리드 검색, 기사·브리핑 검색 결과 합치기 (노트북 CELL 15, 키워드 검색·하이브리드검색 셀, EvidenceSearchManager 셀)."""
+@@ -4,0 +5 @@ from .hybrid import HybridSearchManager
++from .evidence import EvidenceSearchManager, ASK_CONFIG
+@@ -6 +7,2 @@ from .hybrid import HybridSearchManager
+-__all__ = ["VectorSearchManager", "KeywordSearchManager", "HybridSearchManager"]
++__all__ = ["VectorSearchManager", "KeywordSearchManager", "HybridSearchManager",
++           "EvidenceSearchManager", "ASK_CONFIG"]
+````
+
+#### `verifive/collect/collect.py`
+
+````diff
+@@ -8 +7,0 @@ def collect_articles(question, known_urls, generator):
+-    """질문 한 건에 대해 LLM 검색어 생성 후 네이버 관련 기사 수집을 실행하고 결과 dict를 반환한다."""
+@@ -10,2 +9 @@ def collect_articles(question, known_urls, generator):
+-    # 변경: 질문을 기록용으로 DB에 저장합니다. (question_id는 DB 자동 번호, dataset_id는 비움)
+-    # 저장이 실패해도 기사 수집은 계속합니다. DATABASE는 CELL 2에서 생성합니다.
++    question_id = None
+@@ -14 +12,6 @@ def collect_articles(question, known_urls, generator):
+-            cur.execute("INSERT INTO evaluation.questions (question_text) VALUES (%s)", (question,))
++            # DB의 컬럼명은 public_id → RETURNING도 public_id
++            cur.execute(
++                "INSERT INTO evaluation.questions (question_text) VALUES (%s) RETURNING public_id",
++                (question,),
++            )
++            question_id = cur.fetchone()[0]
+@@ -16,2 +19,5 @@ def collect_articles(question, known_urls, generator):
+-        print(f"질문 DB 저장 실패: {exc}")
+-    return collect_naver_related_articles(
++        import traceback
++        traceback.print_exc()
++        print(f"⚠ 질문 DB 저장 실패 → 대화기록에 남지 않습니다: {exc}")
++
++    collected = collect_naver_related_articles(
+@@ -22,0 +29,3 @@ def collect_articles(question, known_urls, generator):
++    # UUID 객체는 JSON 직렬화가 안 되므로 문자열로 변환
++    collected["question_id"] = str(question_id) if question_id else None
++    return collected
+````
+
+#### `verifive/pipeline/pipeline.py`
+
+````diff
+@@ -197,0 +198,2 @@ class EvidencePipeline:
++            # 추가: 이번 수집 결과 기사 ID(= URL) 전부 (새로 받은 기사 ∪ DB에 이미 있던 기사). 키워드 검색 대상
++            "article_ids": sorted({a.url for a in got.articles} | set(got.reused_article_ids)),
+````
+
+#### `verifive/service/server.py`
+
+````diff
+@@ -15,0 +16 @@ from pyngrok import ngrok, conf
++from psycopg.types.json import Jsonb   # 답변 dict를 JSONB 컬럼에 넣을 때 사용
+@@ -16,0 +18 @@ from pyngrok import ngrok, conf
++from ..database import DATABASE
+@@ -21 +23,2 @@ from ..rag import _get_generator, CITATION, CITATION_BLOCK
+-from ..search import VectorSearchManager
++# ASK_CONFIG는 search/evidence.py에 정의되어 있습니다. (EvidenceSearchManager도 같은 값을 읽음)
++from ..search import EvidenceSearchManager, ASK_CONFIG
+@@ -28 +30,0 @@ class AskInput(BaseModel):
+-ASK_CONFIG = {"related_top_k": 4, "related_min_score": 0.2}   # CELL 16와 같은 값
+@@ -119,5 +121,3 @@ def _answer_question(job_id, text, compare):
+-    retrieved = vector_search_manager.search(
+-        query=text,
+-        top_k=ASK_CONFIG["related_top_k"],
+-        min_score=ASK_CONFIG["related_min_score"],
+-    )
++    # 변경: 기사·브리핑을 검색해 합친 결과를 받습니다. (개수·기준 점수는 ASK_CONFIG)
++    # 변경: 키워드 검색 대상으로 이번 질문의 수집 기사 ID(= URL)를 넘깁니다.
++    retrieved = vector_search_manager.search(text, info["article_ids"])
+@@ -216,0 +217,2 @@ def _run_job(job_id, text, compare):
++    save_answer(text, result)    # 질문 원문과 결과를 함께 저장
++
+@@ -312,0 +315,46 @@ def _to_ui_payload(rag, retrieved, plain, elapsed_ms, info):
++#============ DB에 답변 저장 ====================
++def save_answer(question_text, result: dict):
++    """질문+답변을 한 행으로 INSERT. public_id는 DB 기본값(uuidv7)이 채운다."""
++    verdict = (result.get("claim_verdict") or {}).get("verdict")
++    try:
++        with DATABASE.connect() as conn, conn.cursor() as cur:
++            cur.execute(
++                """INSERT INTO evaluation.questions (question_text, answer_json, verdict)
++                   VALUES (%s, %s, %s)""",
++                (question_text, Jsonb(result), verdict),
++            )
++    except Exception as exc:
++        import traceback
++        traceback.print_exc()
++        print(f"⚠ 답변 DB 저장 실패: {exc}")
++
++
++def list_history(limit=50):
++    """대화기록 목록 (최신순). 날짜는 UUID v7에서 추출한다."""
++    with DATABASE.connect() as conn, conn.cursor() as cur:
++        cur.execute(
++            """SELECT public_id, question_text, verdict,
++                      uuid_extract_timestamp(public_id) AS created_at
++               FROM evaluation.questions
++               WHERE answer_json IS NOT NULL
++               ORDER BY public_id DESC LIMIT %s""",
++            (limit,),
++        )
++        return [
++            {"id": str(r[0]), "question": r[1], "verdict": r[2], "created_at": r[3].isoformat()}
++            for r in cur.fetchall()
++        ]
++
++
++def get_history_item(public_id):
++    """기록 하나의 질문과 전체 답변."""
++    with DATABASE.connect() as conn, conn.cursor() as cur:
++        cur.execute(
++            """SELECT question_text, answer_json FROM evaluation.questions
++               WHERE public_id = %s""",
++            (public_id,),
++        )
++        row = cur.fetchone()
++        return {"question": row[0], "result": row[1]} if row else None
++
++
+@@ -355,0 +404,11 @@ def ask_status(job_id: str):
++@app.get("/api/history")
++def api_history():
++    return list_history()
++
++@app.get("/api/history/{public_id}")
++def api_history_item(public_id: uuid.UUID):
++    item = get_history_item(public_id)
++    if not item:
++        raise HTTPException(status_code=404, detail="기록을 찾을 수 없습니다.")
++    return item
++
+@@ -366 +425,2 @@ def run_server():
+-    vector_search_manager = VectorSearchManager(model)
++    # 변경: 기사·브리핑 검색과 합치기를 하는 객체 생성 (안에서 VectorSearchManager를 만듦)
++    vector_search_manager = EvidenceSearchManager(model)
+````
+
+#### `verifive/service/index.html`
+
+````diff
+@@ -209,0 +210,7 @@
++            .hist-item { display:flex; gap:12px; align-items:center; width:100%; text-align:left;
++             background:var(--panel); border:1px solid var(--line); border-radius:8px;
++             padding:14px 16px; margin-bottom:10px }
++            .hist-item:hover { border-color: var(--green); background:#fff }
++            .hist-q { flex:1; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
++            .hist-date { color:var(--muted); font-size:12px; flex-shrink:0 }
++            .hist-empty { color:var(--muted); text-align:center; padding:40px 0 }
+@@ -226,0 +234 @@
++                    <button id="navHistory" onclick="switchTab('history')">🕘 대화기록</button>
+@@ -251,3 +258,0 @@
+-                            <!-- <label class="check">
+-                                <input id="compareDb" type="checkbox" >RAG를 사용한 답변
+-                            </label> -->
+@@ -258,0 +264,9 @@
++                <section id="history" class="page">
++                <div class="hero">
++                 <div class="eyebrow">HISTORY</div>
++                 <h1>지난 질문과 답변</h1>
++                 <p>질문을 누르면 당시의 답변과 출처를 다시 볼 수 있습니다.</p>
++                     </div>
++                     <div id="historyList"></div>
++                      </section>
++
+@@ -321,5 +334,0 @@
+-                <!-- <div id="dbBox" hidden style="margin-top: 20px;">
+-                    <h3>RAG 를 사용한 답변(DB에 없으면 실시간 답변만 생성)</h3>
+-                    <div class="answer-box"><p id="dbText" class="pre" style="margin:0"></p></div>
+-                    <p id="dbMeta" class="src-meta"></p>
+-                </div> -->
+@@ -342,7 +351,53 @@
+-            const TABS = { qa: 'navQa', guide: 'navGuide' };
+-            function switchTab(tabName) {
+-                Object.keys(TABS).forEach(name => {
+-                    $(name).classList.toggle('active', name === tabName);
+-                    $(TABS[name]).classList.toggle('active', name === tabName);
+-                });
+-            }
++            const TABS = { qa: 'navQa', history: 'navHistory', guide: 'navGuide' };
++function switchTab(tabName) {
++    Object.keys(TABS).forEach(name => {
++        $(name).classList.toggle('active', name === tabName);
++        $(TABS[name]).classList.toggle('active', name === tabName);
++    });
++    if (tabName === 'history') loadHistory();
++}
++
++const VERDICT_EMOJI = { TRUE: '⭕', FALSE: '❌', INSUFFICIENT: '🔺' };
++
++async function loadHistory() {
++    const list = $('historyList');
++    list.replaceChildren(el('div', 'hist-empty', '불러오는 중...'));
++    try {
++        const res = await fetch('/api/history');
++        if (!res.ok) throw new Error('HTTP ' + res.status);
++        const items = await res.json();
++        list.replaceChildren();
++        if (!items.length) {
++            list.appendChild(el('div', 'hist-empty', '아직 대화기록이 없습니다.'));
++            return;
++        }
++        items.forEach(it => {
++            const b = el('button', 'hist-item');
++            b.type = 'button';
++            b.appendChild(el('span', null, VERDICT_EMOJI[it.verdict] || '💬'));
++            b.appendChild(el('span', 'hist-q', it.question));
++            b.appendChild(el('span', 'hist-date', new Date(it.created_at).toLocaleString('ko-KR')));
++            b.addEventListener('click', () => openHistory(it.id));
++            list.appendChild(b);
++        });
++    } catch (e) {
++        list.replaceChildren(el('div', 'hist-empty', '❌ 기록을 불러오지 못했습니다.'));
++    }
++}
++
++async function openHistory(id) {
++    $('loadingState').hidden = true;
++    $('errorState').hidden = true;
++    $('result').hidden = true;
++    $('resultDialog').showModal();
++    try {
++        const res = await fetch('/api/history/' + id);
++        if (!res.ok) throw new Error('HTTP ' + res.status);
++        const item = await res.json();
++        renderResult(item.result);
++        $('result').hidden = false;
++    } catch (e) {
++        $('errorState').textContent = '❌ 기록을 불러오지 못했습니다.';
++        $('errorState').hidden = false;
++    }
++}
+@@ -474,11 +528,0 @@
+-                // RAG 를 사용한 답변
+-                // $('dbBox').hidden = !data.db_only;
+-                // if (data.db_only) {
+-                    // $('dbText').textContent = data.db_only.answer;
+-                    // $('dbMeta').textContent = data.db_only.insufficient
+-                        // ? data.db_only.insufficient_reason
+-                        // : data.db_only.sources.map(s =>
+-                            // '[근거 ' + s.number + '] ' + (s.published_at || '날짜 미확인') + ' ' + (s.press || '') + ' · ' + s.title
+-                        // ).join('  /  ');
+-                // }
+-
+@@ -537 +580,0 @@
+-                        // body: JSON.stringify({ question: question, compare: $('compare').checked, compare_db: $('compareDb').checked })
+@@ -543 +586 @@
+-
++                    
+@@ -545,0 +589 @@
++                    loadHistory();      // ← 추가: 새 기록을 목록에 반영
+````
+
+#### `verifive/search/evidence.py` (새 파일)
+
+````diff
+@@ -0,0 +1,87 @@
++# 기사·브리핑 검색 결과 합치기 — EvidenceSearchManager
++#
++# - class EvidenceSearchManager
++#   ➔ 기사 하이브리드 검색과 브리핑 벡터 검색을 한 뒤 두 결과를 합칩니다.
++#   ➔ 외부에서는 search()를 호출해 답변 근거 목록을 받습니다.
++#
++# - __init__(self, model)
++#   ➔ 문서를 임베딩할 때 사용한 모델을 전달합니다.
++#   ➔ 이 모델로 VectorSearchManager를, Kiwi 형태소 분석기로 KeywordSearchManager를 만들고
++#      둘을 묶은 HybridSearchManager를 내부에 만듭니다.
++#
++# - search(self, query, keyword_article_ids)
++#   ➔ keyword_article_ids: 키워드 검색 대상 기사 ID(= URL) 목록입니다. (이번 질문의 수집 기사)
++#      벡터 검색은 DB 전체에서 합니다.
++#   ➔ 기사 검색(related_top_k, related_min_score)과 브리핑 검색(briefing_top_k, briefing_min_score)을 합니다.
++#   ➔ 합친 결과의 청크 ID로 DB에서 임베딩을 가져와 질문과의 점수를 다시 계산합니다.
++#   ➔ 종류별 상위 min_k_per_source개를 먼저 넣고, 남은 자리는 점수순으로 채워
++#      total_top_k개를 점수 높은 순으로 반환합니다.
++#   ➔ 반환 형식은 VectorSearchManager.search()와 같습니다. (score는 다시 계산한 점수)
++#
++# ※ ASK_CONFIG는 노트북에서는 UI 셀(cell 23)에 있지만, 모듈에서는 이 파일에 두고 service/server.py가 import해서 씁니다.
++#   (search가 service를 import하면 순환 import가 되기 때문) search()를 호출할 때 읽습니다.
++
++import numpy as np
++from kiwipiepy import Kiwi   # 키워드 검색용 형태소 분석기
++
++from ..database import DATABASE
++from .hybrid import HybridSearchManager
++from .keyword import KeywordSearchManager
++from .vector import VectorSearchManager
++
++# 변경: 브리핑 검색 개수·기준 점수와 기사·브리핑 합치기 설정 추가
++ASK_CONFIG = {"related_top_k": 4, "related_min_score": 0.2,     # CELL 16와 같은 값
++              "briefing_top_k": 4, "briefing_min_score": 0.2,   # 브리핑 검색
++              "total_top_k": 4, "min_k_per_source": 1}          # 합친 최종 개수 / 종류별 최소 포함 수
++
++
++class EvidenceSearchManager:
++    """공개 인터페이스: search(query, keyword_article_ids) -> 검색 결과 목록."""
++
++    def __init__(self, model):
++        self.__model = model
++        self.__vector = VectorSearchManager(model)
++        # 추가: 기사 하이브리드 검색 (키워드 검색은 Kiwi 형태소 분석기 사용)
++        self.__hybrid = HybridSearchManager(self.__vector, KeywordSearchManager(Kiwi()))
++
++    def search(self, query, keyword_article_ids):
++        # 1) 기사·브리핑을 각각 검색합니다.
++        # 변경: 기사는 하이브리드 검색. 키워드는 수집 기사, 벡터는 DB 전체(vector_article_ids=None)입니다.
++        article_hits = self.__hybrid.search(
++            query, vector_article_ids=None, keyword_article_ids=keyword_article_ids,
++            top_k=ASK_CONFIG["related_top_k"], min_score=ASK_CONFIG["related_min_score"])
++        briefing_hits = self.__vector.search_briefings(
++            query, top_k=ASK_CONFIG["briefing_top_k"], min_score=ASK_CONFIG["briefing_min_score"])
++        if not article_hits and not briefing_hits:
++            return []
++
++        # 2) 질문 임베딩 (검색과 같은 방식)
++        query_embedding = self.__model.encode([query.strip()], convert_to_numpy=True, show_progress_bar=False).astype("float32")[0]
++        norm = np.linalg.norm(query_embedding)
++        if norm:
++            query_embedding /= norm
++
++        # 3) 청크 ID로 DB에서 임베딩을 가져옵니다.
++        embeddings = {}
++        with DATABASE.connect() as conn, conn.cursor() as cur:
++            for table, hits in (("news.embeddings", article_hits), ("press_briefings.embeddings", briefing_hits)):
++                if not hits:
++                    continue
++                cur.execute(f"SELECT chunk_id, embedding::real[] FROM {table} WHERE chunk_id = ANY(%s::uuid[])",
++                            ([hit["chunk_id"] for hit in hits],))
++                for chunk_id, embedding in cur.fetchall():
++                    embeddings[str(chunk_id)] = np.asarray(embedding, dtype="float32")
++
++        # 4) 질문과의 점수를 다시 계산하고 점수 높은 순으로 정렬합니다.
++        def rescore(hits):
++            scored = [{**hit, "score": float(np.dot(query_embedding, embeddings[hit["chunk_id"]]))} for hit in hits]
++            return sorted(scored, key=lambda hit: -hit["score"])
++
++        article_hits, briefing_hits = rescore(article_hits), rescore(briefing_hits)
++
++        # 5) 종류별 상위 min_k_per_source개를 먼저 넣고, 남은 자리는 점수순으로 채웁니다.
++        total_k, min_k = ASK_CONFIG["total_top_k"], ASK_CONFIG["min_k_per_source"]
++        selected = article_hits[:min_k] + briefing_hits[:min_k]
++        rest = sorted(article_hits[min_k:] + briefing_hits[min_k:], key=lambda hit: -hit["score"])
++        selected += rest[:max(0, total_k - len(selected))]
++        return sorted(selected, key=lambda hit: -hit["score"])[:total_k]
+````

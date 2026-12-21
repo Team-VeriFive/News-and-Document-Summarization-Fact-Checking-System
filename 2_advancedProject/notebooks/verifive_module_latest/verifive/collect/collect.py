@@ -5,18 +5,27 @@ from .config import RELATED_NEWS_CONFIG
 from .related import collect_naver_related_articles
 
 def collect_articles(question, known_urls, generator):
-    """질문 한 건에 대해 LLM 검색어 생성 후 네이버 관련 기사 수집을 실행하고 결과 dict를 반환한다."""
     question = question.strip()
-    # 변경: 질문을 기록용으로 DB에 저장합니다. (question_id는 DB 자동 번호, dataset_id는 비움)
-    # 저장이 실패해도 기사 수집은 계속합니다. DATABASE는 CELL 2에서 생성합니다.
+    question_id = None
     try:
         with DATABASE.connect() as conn, conn.cursor() as cur:
-            cur.execute("INSERT INTO evaluation.questions (question_text) VALUES (%s)", (question,))
+            # DB의 컬럼명은 public_id → RETURNING도 public_id
+            cur.execute(
+                "INSERT INTO evaluation.questions (question_text) VALUES (%s) RETURNING public_id",
+                (question,),
+            )
+            question_id = cur.fetchone()[0]
     except Exception as exc:
-        print(f"질문 DB 저장 실패: {exc}")
-    return collect_naver_related_articles(
+        import traceback
+        traceback.print_exc()
+        print(f"⚠ 질문 DB 저장 실패 → 대화기록에 남지 않습니다: {exc}")
+
+    collected = collect_naver_related_articles(
         question_text=question,
         config=RELATED_NEWS_CONFIG,
         known_urls=known_urls,
         generator=generator,
     )
+    # UUID 객체는 JSON 직렬화가 안 되므로 문자열로 변환
+    collected["question_id"] = str(question_id) if question_id else None
+    return collected
