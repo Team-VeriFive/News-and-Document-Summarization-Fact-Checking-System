@@ -313,31 +313,37 @@ def _to_ui_payload(rag, retrieved, plain, elapsed_ms, info):
     }
 
 #============ DB에 답변 저장 ====================
-def save_answer(question_text, result: dict):
+def save_answer(question_text, result: dict): # 질문과 답변을 저장하고 list_history 에서 목록 조회
     """질문+답변을 한 행으로 INSERT. public_id는 DB 기본값(uuidv7)이 채운다."""
-    verdict = (result.get("claim_verdict") or {}).get("verdict")
+    verdict = (result.get("claim_verdict") or {}).get("verdict") # result 딕셔너리에서 claim_verdict 값을 꺼내온다
+    # 에러방지 코드 
     try:
+        # with로 연결과 커서를 열고, 블록이 끝나면 자동으로 정리해요. psycopg3 기준으로 정상 종료 시 커밋, 예외 시 롤백한다
+        # %s = SQL 인젝션이 방지
+        # Jsonb(result) = 파이썬 딕셔너리를 PostgreSQL의 JSONB 컬럼에 저장할 수 있게 감싸주는 psycopg의 어댑터
         with DATABASE.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                """INSERT INTO evaluation.questions (question_text, answer_json, verdict)
-                   VALUES (%s, %s, %s)""",
+                """INSERT INTO evaluation.questions (question_text, answer_json, verdict) 
+                   VALUES (%s, %s, %s)""",   
                 (question_text, Jsonb(result), verdict),
             )
     except Exception as exc:
         import traceback
         traceback.print_exc()
-        print(f"⚠ 답변 DB 저장 실패: {exc}")
+        print(f"⚠ 답변 DB 저장 실패: {exc}")   # 저장이 실패해도 예외를 밖으로 던지지 않고 로그만 출
 
 
-def list_history(limit=50):
+def list_history(limit=50): # limit=50 : 기본 50개 까지만 가져오는 코드
     """대화기록 목록 (최신순). 날짜는 UUID v7에서 추출한다."""
+    # uuid_extract_timestamp(public_id) = UUID v7에는 생성 시각이 들어 있어서, 별도의 created_at 컬럼 없이 ID에서 날짜추출
+    # WHERE answer_json IS NOT NULL = 답변이 저장되지 않은 행은 제외
     with DATABASE.connect() as conn, conn.cursor() as cur:
         cur.execute(
             """SELECT public_id, question_text, verdict,
                       uuid_extract_timestamp(public_id) AS created_at
                FROM evaluation.questions
                WHERE answer_json IS NOT NULL
-               ORDER BY public_id DESC LIMIT %s""",
+               ORDER BY public_id DESC LIMIT %s""",  
             (limit,),
         )
         return [
@@ -347,6 +353,9 @@ def list_history(limit=50):
 
 
 def get_history_item(public_id):
+    # ID로 질문 텍스트와 전체 답변 JSON을 가져옵니다.
+    # 가져오는 값 : "question": row[0], "result": row[1] 
+    # answer_json = SONB라서 psycopg가 자동으로 딕셔너리 반환
     """기록 하나의 질문과 전체 답변."""
     with DATABASE.connect() as conn, conn.cursor() as cur:
         cur.execute(
@@ -401,15 +410,15 @@ def ask_status(job_id: str):
         raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
     return job
 
-@app.get("/api/history")
+@app.get("/api/history")  # history에서 요청을받으면 아래 함수실행
 def api_history():
-    return list_history()
+    return list_history() # 저장된 기록(DB에 저장된 JSON파일)을 불러오는 코드
 
-@app.get("/api/history/{public_id}")
-def api_history_item(public_id: uuid.UUID):
-    item = get_history_item(public_id)
+@app.get("/api/history/{public_id}")  # DB에 public_id 컬럼 경로 이동 
+def api_history_item(public_id: uuid.UUID): # FastAPI가 자동으로 UUID 형식 검증 UID 형식이 아니면 422 에러  자동 반환
+    item = get_history_item(public_id) # 해당 ID의 기록을 조회
     if not item:
-        raise HTTPException(status_code=404, detail="기록을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="기록을 찾을 수 없습니다.")  # 저장된 기록이 없으면  404 에러 출력
     return item
 
 

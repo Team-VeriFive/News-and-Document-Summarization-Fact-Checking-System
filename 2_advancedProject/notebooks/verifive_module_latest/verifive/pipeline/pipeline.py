@@ -140,12 +140,13 @@ class EvidencePipeline:
         self.repository = repository                # VectorRepository
 
     # 청킹→임베딩→저장만 따로 쓰고 싶을 때(예: 업로드 문서 색인)도 호출 가능
-    def ingest(self, articles, on_progress: ProgressFn = _noop) -> IngestResult:
+    def ingest(self, articles, on_progress: ProgressFn = _noop, known_article_ids=None) -> IngestResult:
         res = IngestResult()
 
         # 같은 실행 안에서 article_id가 겹치는 기사와 이미 저장된 기사는 제외
         # (VectorStoreManager.save는 저장본과의 중복만 거르므로 배치 내부 중복은 여기서 처리)
-        seen = self.repository.known_article_ids()      # 이미 저장된 ID로 시작
+        # run()에서 받은 같은 질문의 조회 결과를 재사용해 DB 전체 URL 집계를 중복 실행하지 않습니다.
+        seen = set(known_article_ids) if known_article_ids is not None else self.repository.known_article_ids()
         unique = []
         for art in articles:
             if article_key(art) in seen: continue       # 이미 있거나 배치 안에서 앞서 나온 기사는 건너뜀
@@ -177,9 +178,11 @@ class EvidencePipeline:
     def run(self, text, qid, on_progress: ProgressFn = _noop) -> dict:
         """질문 하나에 대해 LLM 검색어 생성부터 DB 저장까지 전부 실행하고, 이 질문의 근거 정보를 dict로 반환."""
         on_progress(10, "LLM 검색어 생성 및 뉴스 검색·관련 기사 수집 중")
+        # 같은 질문의 수집·저장에서 저장 기사 URL 집합을 한 번만 조회합니다.
+        known_article_ids = self.repository.known_article_ids()
         try:
             # 이미 DB에 있는 기사 ID를 넘겨 중복 수집을 피함
-            got = self.source.collect(text, self.repository.known_article_ids())
+            got = self.source.collect(text, known_article_ids)
         except Exception as exc:
             traceback.print_exc()
             raise RuntimeError(f"기사 수집 실패: {exc}") from exc   # 원인 예외를 연결해서 다시 던짐
@@ -188,7 +191,7 @@ class EvidencePipeline:
             raise ValueError("입력 문장에서 검색어를 생성하지 못했습니다. 조금 더 구체적으로 입력해 주세요.")
 
         fresh = apply_cleaners(got.articles, self.cleaners)   # 추가 정제(없으면 그대로)
-        res = self.ingest(fresh, on_progress)                 # 청킹 → 임베딩 → 저장
+        res = self.ingest(fresh, on_progress, known_article_ids=known_article_ids)  # 청킹 → 임베딩 → 저장
 
         return {
             "qid": qid,

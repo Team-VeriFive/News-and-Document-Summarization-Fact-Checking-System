@@ -1,11 +1,17 @@
 # CELL 8. 검색 계획 수립과 네이버 관련 기사 수집
 #   키워드 정리·검색어 조합(build_search_plan, CELL 4에 정의) → 네이버 검색 → 본문 수집·검증 → 근거 기사 채택(collect_naver_related_articles)
 from __future__ import annotations   # 타입 힌트를 문자열로 지연 평가
+import csv
 import hashlib
+import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 
+import requests
+
 from ..article import Article
-from .extract import extract_from_url
+from .config import HEADERS, KOREA_SITEMAP_URL, KOREA_URL_KEYWORD, KOREA_REQUEST_INTERVAL
+from .extract import extract_from_url, extract_from_korea_briefing
 from .keywords import (_RelatedNewsAPIError, _related_api_headers, _related_naver_url,
                        _related_normalize_text, _related_search_api, _related_search_text,
                        build_search_plan)
@@ -117,3 +123,45 @@ def collect_naver_related_articles(question_text, config, known_urls, generator)
             continue
         selected.append(art)    # 채택: 기사 목록에 추가
     return result
+
+def list_korea_briefing_urls(limit=300, xml=None):
+    """사이트맵에서 브리핑 URL을 최신순으로 limit개 뽑는다. 하나도 못 찾으면 오류."""
+    xml = xml or requests.get(KOREA_SITEMAP_URL, headers=HEADERS, timeout=30).text
+    items = []
+    for block in re.findall(r"<url\b[^>]*>(.*?)</url>", xml, flags=re.DOTALL):
+        loc = re.search(r"<loc>\s*(.*?)\s*</loc>", block, flags=re.DOTALL)
+        mod = re.search(r"<lastmod>\s*(.*?)\s*</lastmod>", block, flags=re.DOTALL)
+        if loc:
+            items.append((loc.group(1), mod.group(1) if mod else ""))
+    if not items:   # <url> 블록이 없는 형태면 <loc>만이라도 전부 사용
+        items = [(u.strip(), "") for u in re.findall(r"<loc>(.*?)</loc>", xml, flags=re.DOTALL)]
+    items = [(u, d) for u, d in items if KOREA_URL_KEYWORD in u]
+    items.sort(key=lambda x: x[1], reverse=True)
+    urls = list(dict.fromkeys(u for u, _ in items))[:limit]
+    if not urls:
+        raise RuntimeError("브리핑 URL을 하나도 찾지 못했습니다. 사이트맵 구조나 KOREA_URL_KEYWORD를 확인하세요.")
+    return urls
+
+def collect_korea_briefings(limit=300, known_urls=(), interval=KOREA_REQUEST_INTERVAL):
+    """브리핑을 limit건까지 수집해 (채택 목록, 제외 목록[(url, 사유)])로 반환한다."""
+    known, kept, skipped = set(known_urls), [], []
+    for url in list_korea_briefing_urls(limit):
+        if url in known:
+            continue
+        known.add(url)
+        art = extract_from_korea_briefing(url)
+        time.sleep(interval)
+        errors = validate_record_object(art)["errors"]
+        if errors:
+            skipped.append((url, "; ".join(errors + art.warnings)))
+        else:
+            kept.append(art)
+    return kept, skipped
+
+def save_articles_csv(articles, path):
+    cols = ["url", "title", "published_at", "press", "doc_type", "body"]
+    with open(path, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f)
+        w.writerow(cols)
+        for a in articles:
+            w.writerow([getattr(a, c) for c in cols])

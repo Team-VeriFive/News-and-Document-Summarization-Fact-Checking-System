@@ -3011,3 +3011,606 @@ run_server()
 +        selected += rest[:max(0, total_k - len(selected))]
 +        return sorted(selected, key=lambda hit: -hit["score"])[:total_k]
 ````
+
+## 9. 2026-12-21 업데이트
+
+이 절은 위 0~8절과 부록보다 우선합니다. 기준 원본은 커밋 32c65b7의 노트북(47개 셀)입니다. 설명은 [업데이트 로그](../업데이트%20로그/2026-12-21_모듈화_업데이트_로그.md)를 봅니다.
+
+### 9.1 바뀐 파일
+
+| 파일 | 변화 |
+|---|---|
+| `verifive/collect/config.py` | `KOREA_*` 설정 5개 추가 (CELL 3), 설명 주석 한 줄 삭제 |
+| `verifive/collect/extract.py` | `_KOREA_DATE`, `_KOREA_HEADER_NOISE`, `extract_from_korea_briefing` 추가 (CELL 5) |
+| `verifive/collect/related.py` | `list_korea_briefing_urls`, `collect_korea_briefings`, `save_articles_csv` 추가 (CELL 8) |
+| `verifive/collect/__init__.py` | 공개 이름 5개 추가 |
+| `verifive/collect/collect.py` | 첫 줄 `# CELL 9.` 삭제, 설명 주석 3개 |
+| `verifive/briefing/__init__.py`, `briefing.py` | 새 파일: 셀 38, 셀 39(`run_briefing_update()`), 셀 40(주석) |
+| `verifive/pipeline/pipeline.py` | `ingest(..., known_article_ids=None)`, `run()`의 URL 조회 한 번 (CELL 21) |
+| `verifive/search/keyword.py`, `hybrid.py` | 설명 주석 |
+| `verifive/service/server.py` | `save_answer` SQL 공백, 대화기록 함수·API 설명 주석 |
+| `verifive/database/connection.py` | `import psycopg` 추가 |
+| `run.ipynb` | 4번 셀(브리핑 수집) 추가, 첫 셀 순서 안내 수정 |
+
+### 9.2 함수·클래스 비교 (노트북 커밋 32c65b7과 AST 비교, 주석 제외)
+
+노트북 전체 정의(함수·클래스·메서드·대문자 상수)를 비교한 결과는 160개 같음, 14개 다름입니다. 다른 것은 아래뿐입니다.
+
+| 정의 | 차이 |
+|---|---|
+| `RAGGenerator`, `create_response`, `create_plain_response`, `_llm_build_queries`, `_judge_claim` | `_load`/`_generate` → `load`/`generate` (이전 결정) |
+| `NaverNewsSource`, `NaverNewsSource.collect` | `globals()` 조회 → `_get_generator()` import (이전 결정) |
+| `VectorStoreManager`, `VectorStoreManager.save` | 설정 ID를 `embedder.`로 읽음 (이전 결정) |
+| `index`, `HTML` | 설명 문구, `index.html` 파일에서 읽음 (이전 결정) |
+| `saved_briefing_ids`, `save_press_briefing` | 설정 ID를 `embedder.`로 읽음 (이번) |
+| `scheduler` | 함수 안에서 `_job_queue` import (이번) |
+
+이번 두 가지를 되돌리면 셀 38의 함수 6개는 모두 같습니다. 셀 39 실행문과 `run_briefing_update()` 본문도 같고, 셀 38 상수와 CELL 3·5 상수도 같습니다. 셀 40 주석은 원문 그대로 들어 있습니다.
+
+### 9.3 행 단위 변경 원문
+
+업데이트 전 모듈(마지막 커밋 e3486ce)과 업데이트 후 파일의 차이입니다. `-`는 빠진 행, `+`는 추가된 행입니다(`git diff -U0` 출력 그대로). `briefing/`은 새 파일이라 전체가 추가된 행입니다.
+
+#### `verifive/collect/config.py`
+
+````diff
+@@ -42 +42,5 @@ RELATED_NEWS_CONFIG = {
+-# 브리핑 수집 설정 중 정제 결과 검증(validate_record_object)에서 쓰는 값
++KOREA_BODY_SELECTOR = "div.article_body"      # 브리핑 본문 영역
++KOREA_HEADER_SELECTOR = "div.article_wrap"    # 작성일·발표자가 들어 있는 영역
++KOREA_SITEMAP_URL = "https://www.korea.kr/sitemap_briefing.xml"
++KOREA_URL_KEYWORD = "policyBriefingView"      # 이 주소만 사용 (presidentView 등은 제외)
++KOREA_REQUEST_INTERVAL = 1.0                  # 사이트 부담을 줄이기 위한 요청 간 대기(초)
+````
+
+#### `verifive/collect/extract.py`
+
+````diff
+@@ -3,0 +4 @@ from __future__ import annotations   # 타입 힌트를 문자열로 지연 평
++import html as htmlmod
+@@ -12 +13 @@ from .clean import _apply_cleaning
+-from .config import HEADERS, NAVER_BODY_SELECTOR
++from .config import HEADERS, NAVER_BODY_SELECTOR, KOREA_BODY_SELECTOR, KOREA_HEADER_SELECTOR
+@@ -103,0 +105,35 @@ def extract_from_url(url: str) -> Article:
++
++_KOREA_DATE = re.compile(r"^(\d{4})\.(\d{2})\.(\d{2})$")
++_KOREA_HEADER_NOISE = ("본문듣기", "공유", "부처별 뉴스 이동", "목록")
++# korea.kr 에서 정부 브리핑 자료 추출해오기.
++def extract_from_korea_briefing(url: str) -> Article:
++    """정책브리핑 브리핑 URL 한 건 → Article (제목·작성일·발표자·정제 본문)"""
++    art = Article(url=url, doc_type="gov_briefing")
++    try:
++        page = _fetch_html(url)
++    except Exception as e:
++        art.warnings.append(f"페이지 가져오기 실패: {e}")
++        return art
++    soup = BeautifulSoup(page, "lxml")
++    node = soup.select_one(KOREA_BODY_SELECTOR)
++    if not node:
++        art.warnings.append("본문 영역을 찾지 못했습니다: korea.kr 페이지 구조 변경일 수 있습니다.")
++        return art
++    for junk in node.select("script, style"):
++        junk.decompose()
++    body = node.get_text("\n", strip=True)
++    art.title = _meta(soup, "og:title", "twitter:title") or (soup.title.string if soup.title else None)
++    if art.title:
++        art.title = " ".join(htmlmod.unescape(art.title).split())     # &middot; &quot; 같은 HTML 기호를 일반 문자로, 공백 정리
++    header = soup.select_one(KOREA_HEADER_SELECTOR)
++    strings = list(header.stripped_strings) if header else []
++    m = _KOREA_DATE.match(strings[0]) if strings else None
++    art.published_at = f"{m[1]}-{m[2]}-{m[3]}" if m else None     # 2026.11.11 → 2026-11-11
++    art.press = strings[1] if len(strings) > 1 and strings[1] not in _KOREA_HEADER_NOISE else None
++    if art.press:
++        art.press = " ".join(art.press.split())
++    _apply_cleaning(art, body)
++    for ok, msg in [(art.published_at, "작성일 추출 실패"), (art.press, "발표자·부처 추출 실패")]:
++        if not ok:
++            art.warnings.append(msg)
++    return art
+````
+
+#### `verifive/collect/related.py`
+
+````diff
+@@ -3,0 +4 @@ from __future__ import annotations   # 타입 힌트를 문자열로 지연 평
++import csv
+@@ -4,0 +6,2 @@ import hashlib
++import re
++import time
+@@ -6,0 +10,2 @@ from concurrent.futures import ThreadPoolExecutor
++import requests
++
+@@ -8 +13,2 @@ from ..article import Article
+-from .extract import extract_from_url
++from .config import HEADERS, KOREA_SITEMAP_URL, KOREA_URL_KEYWORD, KOREA_REQUEST_INTERVAL
++from .extract import extract_from_url, extract_from_korea_briefing
+@@ -119,0 +126,42 @@ def collect_naver_related_articles(question_text, config, known_urls, generator)
++
++def list_korea_briefing_urls(limit=300, xml=None):
++    """사이트맵에서 브리핑 URL을 최신순으로 limit개 뽑는다. 하나도 못 찾으면 오류."""
++    xml = xml or requests.get(KOREA_SITEMAP_URL, headers=HEADERS, timeout=30).text
++    items = []
++    for block in re.findall(r"<url\b[^>]*>(.*?)</url>", xml, flags=re.DOTALL):
++        loc = re.search(r"<loc>\s*(.*?)\s*</loc>", block, flags=re.DOTALL)
++        mod = re.search(r"<lastmod>\s*(.*?)\s*</lastmod>", block, flags=re.DOTALL)
++        if loc:
++            items.append((loc.group(1), mod.group(1) if mod else ""))
++    if not items:   # <url> 블록이 없는 형태면 <loc>만이라도 전부 사용
++        items = [(u.strip(), "") for u in re.findall(r"<loc>(.*?)</loc>", xml, flags=re.DOTALL)]
++    items = [(u, d) for u, d in items if KOREA_URL_KEYWORD in u]
++    items.sort(key=lambda x: x[1], reverse=True)
++    urls = list(dict.fromkeys(u for u, _ in items))[:limit]
++    if not urls:
++        raise RuntimeError("브리핑 URL을 하나도 찾지 못했습니다. 사이트맵 구조나 KOREA_URL_KEYWORD를 확인하세요.")
++    return urls
++
++def collect_korea_briefings(limit=300, known_urls=(), interval=KOREA_REQUEST_INTERVAL):
++    """브리핑을 limit건까지 수집해 (채택 목록, 제외 목록[(url, 사유)])로 반환한다."""
++    known, kept, skipped = set(known_urls), [], []
++    for url in list_korea_briefing_urls(limit):
++        if url in known:
++            continue
++        known.add(url)
++        art = extract_from_korea_briefing(url)
++        time.sleep(interval)
++        errors = validate_record_object(art)["errors"]
++        if errors:
++            skipped.append((url, "; ".join(errors + art.warnings)))
++        else:
++            kept.append(art)
++    return kept, skipped
++
++def save_articles_csv(articles, path):
++    cols = ["url", "title", "published_at", "press", "doc_type", "body"]
++    with open(path, "w", newline="", encoding="utf-8-sig") as f:
++        w = csv.writer(f)
++        w.writerow(cols)
++        for a in articles:
++            w.writerow([getattr(a, c) for c in cols])
+````
+
+#### `verifive/collect/__init__.py`
+
+````diff
+@@ -1 +1 @@
+-"""기사 수집·정제·검증 (노트북 CELL 3~9). 다른 폴더에는 collect_articles()만 공개합니다."""
++"""기사 수집·정제·검증 (노트북 CELL 3~9). 다른 폴더에는 아래 이름만 공개합니다."""
+@@ -3 +3,4 @@ from .collect import collect_articles
+-from .config import RELATED_NEWS_CONFIG
++from .config import RELATED_NEWS_CONFIG, KOREA_REQUEST_INTERVAL
++from .extract import extract_from_korea_briefing
++from .related import list_korea_briefing_urls, collect_korea_briefings
++from .validate import validate_record_object
+@@ -5 +8,4 @@ from .config import RELATED_NEWS_CONFIG
+-__all__ = ["collect_articles", "RELATED_NEWS_CONFIG"]
++__all__ = ["collect_articles", "RELATED_NEWS_CONFIG",
++           # 정부 브리핑 수집 (briefing 폴더에서 사용)
++           "KOREA_REQUEST_INTERVAL", "extract_from_korea_briefing", "list_korea_briefing_urls",
++           "collect_korea_briefings", "validate_record_object"]
+````
+
+#### `verifive/collect/collect.py`
+
+````diff
+@@ -1 +0,0 @@
+-# CELL 9. 질문 → 관련 기사 수집 (collect_articles 정의)
+@@ -11 +10 @@ def collect_articles(question, known_urls, generator):
+-        with DATABASE.connect() as conn, conn.cursor() as cur:
++        with DATABASE.connect() as conn, conn.cursor() as cur: # DB에 연동
+@@ -14 +13 @@ def collect_articles(question, known_urls, generator):
+-                "INSERT INTO evaluation.questions (question_text) VALUES (%s) RETURNING public_id",
++                "INSERT INTO evaluation.questions (question_text) VALUES (%s) RETURNING public_id", # INSERT INTO = DB에 연결하는부분  , evaluation.questions = 질문데이터가 들어갈 DB테이블경로
+@@ -20 +19 @@ def collect_articles(question, known_urls, generator):
+-        traceback.print_exc()
++        traceback.print_exc() # 어디서 예러가 났는지 정보 출력
+````
+
+#### `verifive/pipeline/pipeline.py`
+
+````diff
+@@ -143 +143 @@ class EvidencePipeline:
+-    def ingest(self, articles, on_progress: ProgressFn = _noop) -> IngestResult:
++    def ingest(self, articles, on_progress: ProgressFn = _noop, known_article_ids=None) -> IngestResult:
+@@ -148 +148,2 @@ class EvidencePipeline:
+-        seen = self.repository.known_article_ids()      # 이미 저장된 ID로 시작
++        # run()에서 받은 같은 질문의 조회 결과를 재사용해 DB 전체 URL 집계를 중복 실행하지 않습니다.
++        seen = set(known_article_ids) if known_article_ids is not None else self.repository.known_article_ids()
+@@ -179,0 +181,2 @@ class EvidencePipeline:
++        # 같은 질문의 수집·저장에서 저장 기사 URL 집합을 한 번만 조회합니다.
++        known_article_ids = self.repository.known_article_ids()
+@@ -182 +185 @@ class EvidencePipeline:
+-            got = self.source.collect(text, self.repository.known_article_ids())
++            got = self.source.collect(text, known_article_ids)
+@@ -191 +194 @@ class EvidencePipeline:
+-        res = self.ingest(fresh, on_progress)                 # 청킹 → 임베딩 → 저장
++        res = self.ingest(fresh, on_progress, known_article_ids=known_article_ids)  # 청킹 → 임베딩 → 저장
+````
+
+#### `verifive/search/keyword.py`
+
+````diff
+@@ -7 +7 @@ class KeywordSearchManager:
+-    def __init__(self, analyzer):
++    def __init__(self, analyzer):  # Kiwi 같은 한국어 형태소 분석기
+@@ -10 +10 @@ class KeywordSearchManager:
+-    def __terms(self, text):
++    def __terms(self, text): # 텍스트를 검색용 단어 목록으로 변환
+@@ -12 +12 @@ class KeywordSearchManager:
+-            token.form.casefold()
++            token.form.casefold() # 소문자로 통일
+@@ -14 +14 @@ class KeywordSearchManager:
+-                normalize("NFKC", text or "").casefold()
++                normalize("NFKC", text or "").casefold()  # NFKC 정규화: 전각/반각, 호환 문자 등을 표준 형태로 통일
+@@ -22 +22 @@ class KeywordSearchManager:
+-            allowed = set(article_ids)
++            allowed = set(article_ids)  # set을 써서 조회속도 향상
+@@ -29 +29 @@ class KeywordSearchManager:
+-        if not chunks or not query_terms:
++        if not chunks or not query_terms:  # 청크나 쿼리 단어가 없으면 빈 리스트를 반환
+@@ -37 +37 @@ class KeywordSearchManager:
+-        index = bm25s.BM25(method="lucene")
++        index = bm25s.BM25(method="lucene")  # BM25 라이브러리
+@@ -46 +46 @@ class KeywordSearchManager:
+-        results = []
++        results = [] # 키워드 검색 결과 값을 담는 리스트
+@@ -48 +48 @@ class KeywordSearchManager:
+-        for pos, score in zip(positions[0], scores[0]):
++        for pos, score in zip(positions[0], scores[0]): # 점수 0 이하는 제외
+@@ -59 +59 @@ class KeywordSearchManager:
+-                "matched_terms": sorted(
++                "matched_terms": sorted(                                                    # 쿼리와 문서가 실제로 겹친 단어(교집합)
+````
+
+#### `verifive/search/hybrid.py`
+
+````diff
+@@ -7,2 +7,2 @@ class HybridSearchManager:
+-        self._vector = vector_searcher
+-        self._keyword = keyword_searcher
++        self._vector = vector_searcher    # 벡터 검색기 객체를 인스턴스 속성에 저장   ,  인스턴스 속성(쉽게말하면 객체 자기자신을지정한다)
++        self._keyword = keyword_searcher  # 키워드 검색기 객체를 인스턴스 속성에 저장
+@@ -12,2 +12,2 @@ class HybridSearchManager:
+-           top_k=4, candidate_k=8, min_score=0.3,
+-           vector_weight=0.7, keyword_weight=0.3):
++           top_k=4, candidate_k=8, min_score=0.3,       
++           vector_weight=0.7, keyword_weight=0.3):  # 가중치 지정 
+@@ -15 +15 @@ class HybridSearchManager:
+-        vector_hits = self._vector.search(
++        vector_hits = self._vector.search(                                      #  vector_hit : 벡터 검색기의 query, article_ids, candidate_k, min_score 가져온다
+@@ -19 +19 @@ class HybridSearchManager:
+-        keyword_hits = self._keyword.search(
++        keyword_hits = self._keyword.search(                                    # keyword_hits : 키워드 검색기의  query, VectorLoadManager 에서 (article_ids,chunks), candidate_k 를 가져온다
+@@ -23 +23 @@ class HybridSearchManager:
+-        combined = {}
++        combined = {} # 하이브리드 최종검색(결과)을 담는 딕셔너리
+@@ -26 +26 @@ class HybridSearchManager:
+-        for hits, weight in (
++        for hits, weight in (                   # 여기서 weight : 위에서 지정한 가중치
+@@ -33,2 +33,2 @@ class HybridSearchManager:
+-            min_s = min(hit["score"] for hit in hits)
+-            max_s = max(hit["score"] for hit in hits)
++            min_s = min(hit["score"] for hit in hits)   # 최소값
++            max_s = max(hit["score"] for hit in hits)   # 최대값
+@@ -41 +41 @@ class HybridSearchManager:
+-                normalized_score = (
++                normalized_score = (                                 # 점수 계산 
+@@ -43 +43 @@ class HybridSearchManager:
+-                    if max_s != min_s else 1.0
++                    if max_s != min_s else 1.0               # 최대값이랑 최소값이 같으면 1.0을 반환해라
+@@ -46 +46 @@ class HybridSearchManager:
+-                entry["score"] += weight * normalized_score
++                entry["score"] += weight * normalized_score  # 최종 점수
+@@ -52,2 +52,2 @@ class HybridSearchManager:
+-            combined.values(),
+-            key=lambda h: (-h["score"], h["chunk_id"])
++            combined.values(),          # chunk_id별로 점수를 합산해 둔 딕셔너리(청크 정보 + 최종점수)
++            key=lambda h: (-h["score"], h["chunk_id"]) # key가 알려주는 기준대로 정렬한 새 리스트를 만들기 , lambda h : 각 항목에 h(정수,청크id) 에대해 튜플 기준값
+@@ -57,2 +57,2 @@ class HybridSearchManager:
+-            {**hit, "rank": i}
+-            for i, hit in enumerate(ranked[:top_k], 1)
++            {**hit, "rank": i}   # 기존 딕셔너리 hit의 모든 키를 복사하고 "rank"를 추가한 새 딕셔너리를 만든다 (hit 원본은 수정하지않음)
++            for i, hit in enumerate(ranked[:top_k], 1) # 정렬된 리스트에서 top_k개 만큼 다른다 , enumerate : 1부터 시작(기존값0부터)
+````
+
+#### `verifive/service/server.py`
+
+````diff
+@@ -316 +316 @@ def _to_ui_payload(rag, retrieved, plain, elapsed_ms, info):
+-def save_answer(question_text, result: dict):
++def save_answer(question_text, result: dict): # 질문과 답변을 저장하고 list_history 에서 목록 조회
+@@ -318 +318,2 @@ def save_answer(question_text, result: dict):
+-    verdict = (result.get("claim_verdict") or {}).get("verdict")
++    verdict = (result.get("claim_verdict") or {}).get("verdict") # result 딕셔너리에서 claim_verdict 값을 꺼내온다
++    # 에러방지 코드 
+@@ -319,0 +321,3 @@ def save_answer(question_text, result: dict):
++        # with로 연결과 커서를 열고, 블록이 끝나면 자동으로 정리해요. psycopg3 기준으로 정상 종료 시 커밋, 예외 시 롤백한다
++        # %s = SQL 인젝션이 방지
++        # Jsonb(result) = 파이썬 딕셔너리를 PostgreSQL의 JSONB 컬럼에 저장할 수 있게 감싸주는 psycopg의 어댑터
+@@ -322,2 +326,2 @@ def save_answer(question_text, result: dict):
+-                """INSERT INTO evaluation.questions (question_text, answer_json, verdict)
+-                   VALUES (%s, %s, %s)""",
++                """INSERT INTO evaluation.questions (question_text, answer_json, verdict) 
++                   VALUES (%s, %s, %s)""",   
+@@ -329 +333 @@ def save_answer(question_text, result: dict):
+-        print(f"⚠ 답변 DB 저장 실패: {exc}")
++        print(f"⚠ 답변 DB 저장 실패: {exc}")   # 저장이 실패해도 예외를 밖으로 던지지 않고 로그만 출
+@@ -332 +336 @@ def save_answer(question_text, result: dict):
+-def list_history(limit=50):
++def list_history(limit=50): # limit=50 : 기본 50개 까지만 가져오는 코드
+@@ -333,0 +338,2 @@ def list_history(limit=50):
++    # uuid_extract_timestamp(public_id) = UUID v7에는 생성 시각이 들어 있어서, 별도의 created_at 컬럼 없이 ID에서 날짜추출
++    # WHERE answer_json IS NOT NULL = 답변이 저장되지 않은 행은 제외
+@@ -340 +346 @@ def list_history(limit=50):
+-               ORDER BY public_id DESC LIMIT %s""",
++               ORDER BY public_id DESC LIMIT %s""",  
+@@ -349,0 +356,3 @@ def get_history_item(public_id):
++    # ID로 질문 텍스트와 전체 답변 JSON을 가져옵니다.
++    # 가져오는 값 : "question": row[0], "result": row[1] 
++    # answer_json = SONB라서 psycopg가 자동으로 딕셔너리 반환
+@@ -404 +413 @@ def ask_status(job_id: str):
+-@app.get("/api/history")
++@app.get("/api/history")  # history에서 요청을받으면 아래 함수실행
+@@ -406 +415 @@ def api_history():
+-    return list_history()
++    return list_history() # 저장된 기록(DB에 저장된 JSON파일)을 불러오는 코드
+@@ -408,3 +417,3 @@ def api_history():
+-@app.get("/api/history/{public_id}")
+-def api_history_item(public_id: uuid.UUID):
+-    item = get_history_item(public_id)
++@app.get("/api/history/{public_id}")  # DB에 public_id 컬럼 경로 이동 
++def api_history_item(public_id: uuid.UUID): # FastAPI가 자동으로 UUID 형식 검증 UID 형식이 아니면 422 에러  자동 반환
++    item = get_history_item(public_id) # 해당 ID의 기록을 조회
+@@ -412 +421 @@ def api_history_item(public_id: uuid.UUID):
+-        raise HTTPException(status_code=404, detail="기록을 찾을 수 없습니다.")
++        raise HTTPException(status_code=404, detail="기록을 찾을 수 없습니다.")  # 저장된 기록이 없으면  404 에러 출력
+````
+
+#### `verifive/database/connection.py`
+
+````diff
+@@ -5,0 +6 @@ from contextlib import contextmanager
++import psycopg
+````
+
+#### `verifive/briefing/__init__.py` (새 파일)
+
+````diff
+@@ -0,0 +1,4 @@
++"""정부 브리핑 수집·저장 (노트북 정부 브리핑 수집 함수·함수 실행 부분·스케줄러 셀)."""
++from .briefing import run_briefing_update, run_update
++
++__all__ = ["run_briefing_update", "run_update"]
+````
+
+#### `verifive/briefing/briefing.py` (새 파일)
+
+````diff
+@@ -0,0 +1,205 @@
++# 정부 브리핑 수집 함수 (DEV_DATABASE 개발자 계정 사용)
++import json, re, threading, time, traceback, uuid
++from datetime import datetime, timedelta
++from pathlib import Path
++from zoneinfo import ZoneInfo
++import numpy as np
++from types import SimpleNamespace        # 셀 39(함수 실행 부분)에서 사용
++
++from ..collect import (KOREA_REQUEST_INTERVAL, extract_from_korea_briefing, list_korea_briefing_urls,
++                       validate_record_object)
++from ..database import DEV_DATABASE
++from ..embedding import (create_model, init_configs_from_model, check_config_ids,
++                         CHUNK_CONFIG, EMBEDDING_CONFIG, ArticleChunker, ChunkEmbedder)
++# 설정 ID(CHUNK_CONFIG_ID, EMBEDDING_MODEL_ID)는 check_config_ids()가 나중에 채우므로 모듈 이름을 붙여 읽습니다. (storage/store.py와 같음)
++from ..embedding import embedder
++
++KST = ZoneInfo("Asia/Seoul")          # Colab 시계는 UTC라서 꼭 지정
++STATE_PATH = Path("/content/drive/MyDrive/gov_briefing_state.json")  # 시작 글번호·실패 횟수
++MAX_TRY = 3                           # 본문 검증에 이 횟수만큼 실패하면 포기
++
++def news_id(url):
++    m = re.search(r"newsId=(\d+)", url)
++    return int(m.group(1)) if m else 0
++
++def saved_briefing_ids():
++    """press_briefings DB에 청크와 임베딩까지 저장된 브리핑의 글번호"""
++    with DEV_DATABASE.connect() as conn, conn.cursor() as cur:
++        cur.execute("""
++            SELECT t.url FROM press_briefings.transcripts t
++            JOIN press_briefings.chunks c ON c.transcript_id = t.transcript_id AND c.config_id = %s
++            JOIN press_briefings.embeddings e ON e.chunk_id = c.chunk_id AND e.model_id = %s
++            WHERE t.url LIKE %s
++            GROUP BY t.url
++        """, (embedder.CHUNK_CONFIG_ID, embedder.EMBEDDING_MODEL_ID, "%policyBriefingView%"))
++        return {news_id(r[0]) for r in cur.fetchall()}
++
++def save_press_briefing(art, chunks, embeddings):
++    """개발자 계정(DEV_DATABASE)으로 press_briefings 스키마에 직접 저장"""
++    transcript_id = str(uuid.uuid4())
++    pub_at = getattr(art, "published_at", None) or datetime.now(KST)
++    press_name = getattr(art, "press", None) or getattr(art, "source", None) or "대한민국 정책브리핑"
++    cleaned_text = art.body                              
++
++    with DEV_DATABASE.connect() as conn, conn.cursor() as cur:
++        # 1. transcripts 저장
++        cur.execute("""
++            INSERT INTO press_briefings.transcripts
++                (transcript_id, url, title, press, published_at, cleaned_text)
++            VALUES (%s, %s, %s, %s, %s, %s)
++        """, (transcript_id, art.url, art.title, press_name, pub_at, cleaned_text))
++
++        # 2. chunks & embeddings 저장
++        for ch, emb in zip(chunks, embeddings):
++            chunk_id = str(uuid.uuid4())
++            ch_text = ch["text"]                           
++            ch_idx = ch["chunk_index"]                     
++            tok_cnt = ch["token_count"]                   
++
++            cur.execute("""
++                INSERT INTO press_briefings.chunks
++                    (chunk_id, transcript_id, config_id, chunk_index, chunk_text, token_count)
++                VALUES (%s, %s, %s, %s, %s, %s)
++            """, (chunk_id, transcript_id, embedder.CHUNK_CONFIG_ID, ch_idx, ch_text, tok_cnt))
++
++            vec = np.asarray(emb, dtype="float32")
++            dim = int(vec.shape[0])
++            etok_cnt = ch["embedding_token_count"]         
++
++            cur.execute("""
++                INSERT INTO press_briefings.embeddings
++                    (embedding_id, chunk_id, model_id, dimension, embedding, embedding_token_count)
++                VALUES (%s, %s, %s, %s, %s, %s)
++            """, (str(uuid.uuid4()), chunk_id, embedder.EMBEDDING_MODEL_ID, dim, vec.tolist(), etok_cnt))
++
++        conn.commit()
++
++def run_update(trigger="수동"):
++    saved = saved_briefing_ids()
++    if STATE_PATH.exists():
++        state = json.loads(STATE_PATH.read_text())
++    else:   # 최초 1회: DB의 가장 최신 글번호를 기준점으로 고정 (그보다 과거 글은 받지 않음)
++        if not saved:
++            raise RuntimeError("DB에서 저장된 정부 브리핑을 찾지 못했습니다. 접속 정보와 설정을 확인하세요.")
++        state = {"start": max(saved), "fail": {}}
++        STATE_PATH.write_text(json.dumps(state))
++
++    todo = [u for u in list_korea_briefing_urls(limit=100000)
++            if news_id(u) > state["start"] and news_id(u) not in saved
++            and state["fail"].get(str(news_id(u)), 0) < MAX_TRY]
++    added = 0
++    for url in todo:
++        try:
++            art = extract_from_korea_briefing(url)
++            time.sleep(KOREA_REQUEST_INTERVAL)
++            if any(w.startswith("페이지 가져오기 실패") for w in art.warnings):
++                continue                      # 다음 실행 때 재시도
++            if validate_record_object(art)["errors"]:
++                key = str(news_id(url))       # 본문이 늦게 올라올 수 있어 몇 번 더 시도
++                state["fail"][key] = state["fail"].get(key, 0) + 1
++                STATE_PATH.write_text(json.dumps(state))
++                continue
++            chunks = pipeline.chunker.chunk([art])
++            embeddings, _ = pipeline.embedder.embed(chunks)
++            save_press_briefing(art, chunks, embeddings)
++            added += 1
++        except Exception:
++            traceback.print_exc()             # 한 건이 실패해도 나머지는 진행
++    print(f"[{datetime.now(KST):%m-%d %H:%M} {trigger}] 새 글 후보 {len(todo)}건 → press_briefings 저장 {added}건")
++
++def seconds_until_9():
++    now = datetime.now(KST)
++    nxt = now.replace(hour=9, minute=0, second=0, microsecond=0)
++    if nxt <= now:
++        nxt += timedelta(days=1)
++    return (nxt - now).total_seconds()
++
++def scheduler(stop):
++    # 작업 큐(_job_queue)는 서버 파일(service/server.py)에 있습니다. 서버 파일 전체를 미리 불러오지 않도록 여기서 import합니다.
++    from ..service.server import _job_queue
++    while not stop.wait(seconds_until_9()):
++        _job_queue.put("update")    # 여기서는 요청만 넣고, 실제 작업은 메인 스레드가 처리
++
++
++# 함수 실행 부분
++# 최신 정부 브리핑만 수집해 임베딩 → Neon DB 저장 (한 번 실행하고 다음 셀로 넘어감)
++# 노트북에서는 셀을 실행하면 바로 돌던 코드입니다. import만으로 수집이 시작되지 않도록 함수 안에 두고, run.ipynb에서 호출합니다.
++
++# 셀 39가 채우는 전역. run_update()가 pipeline을 읽습니다.
++model = None
++pipeline = None
++
++
++def run_briefing_update():
++    """셀 39의 실행문. run.ipynb에서 서버 실행 전에 한 번 호출한다."""
++    global model, pipeline
++    if globals().get("model") is None:
++        model = create_model()            # 아래 UI 셀에서도 이 모델을 그대로 사용
++    init_configs_from_model(model, CHUNK_CONFIG, EMBEDDING_CONFIG)
++    check_config_ids()
++    pipeline = SimpleNamespace(chunker=ArticleChunker(model, config=CHUNK_CONFIG),
++                               embedder=ChunkEmbedder(model, config=EMBEDDING_CONFIG))
++    try:
++        run_update("모두 실행")
++    except Exception:
++        traceback.print_exc()             # 수집이 실패해도 UI는 실행되도록
++
++
++# 독자 서버 가정 하에 스케줄러로 매일 9시에 정기적으로 최신 브리핑 수집
++# (서버 배포용: apscheduler 설치 필요, STATE_PATH를 서버 경로로 변경)
++
++# import traceback
++# from types import SimpleNamespace
++# from zoneinfo import ZoneInfo
++# from apscheduler.schedulers.blocking import BlockingScheduler
++# from apscheduler.triggers.cron import CronTrigger
++
++# def prepare_pipeline():
++#     """수집에 필요한 모델과 청킹·임베딩 도구를 준비 (모델은 최초 1회만 생성)"""
++#     global model, pipeline
++#     if globals().get("model") is None:
++#         model = create_model()
++#     init_configs_from_model(model, CHUNK_CONFIG, EMBEDDING_CONFIG)
++#     check_config_ids()
++#     pipeline = SimpleNamespace(
++#         chunker=ArticleChunker(model, config=CHUNK_CONFIG),
++#         embedder=ChunkEmbedder(model, config=EMBEDDING_CONFIG))
++
++# def scheduled_briefing_job():
++#     """매일 정해진 시각에 실행되는 단일 작업 단위"""
++#     print("[스케줄러] 정기 브리핑 수집 작업을 시작합니다.")
++#     try:
++#         # 1. 모델과 청킹·임베딩 도구 준비
++#         prepare_pipeline()
++#         # 2. DB에 없는 새 브리핑만 수집 및 임베딩 저장
++#         run_update("9시 자동")
++#     except Exception:
++#         # 에러가 발생해도 스케줄러 자체는 죽지 않고 로그만 남김
++#         print("[스케줄러] 작업 중 오류가 발생했습니다:")
++#         traceback.print_exc()
++#     finally:
++#         print("[스케줄러] 작업을 종료하고 다음 실행 시각까지 대기합니다.")
++
++# def start_scheduler():
++#     # 타임존을 한국 표준시(KST)로 명확히 고정
++#     kst = ZoneInfo("Asia/Seoul")
++#     scheduler = BlockingScheduler(timezone=kst)
++
++#     # 매일 09:00 정각에 실행 (이전 작업이 안 끝났으면 중복 실행 방지: max_instances=1)
++#     scheduler.add_job(
++#         scheduled_briefing_job,
++#         trigger=CronTrigger(hour=9, minute=0, timezone=kst),
++#         id="daily_gov_briefing_update",
++#         max_instances=1,
++#         misfire_grace_time=3600  # 1시간 이내 지연 시 즉시 보완 실행
++#     )
++
++#     print("정부 브리핑 자동 수집 스케줄러가 등록되었습니다. (매일 KST 09:00 실행)")
++#     try:
++#         scheduler.start()
++#     except (KeyboardInterrupt, SystemExit):
++#         print("스케줄러가 안전하게 종료되었습니다.")
++
++# 독자 서버 운영 시 실행 진입점 (코랩에서는 주석 처리 유지)
++# if __name__ == "__main__":
++#     start_scheduler()
+````
+
+#### `run.ipynb`
+
+````diff
+@@ -11 +11 @@
+-    "1. 패키지 설치 → 2. Drive·.env → 3. 생성기 적재 → 4. 서버 실행"
++    "1. 패키지 설치 → 2. Drive·.env → 3. 생성기 적재 → 4. 정부 브리핑 수집 → 5. 서버 실행"
+@@ -75,0 +76,13 @@
++  {
++   "cell_type": "code",
++   "execution_count": null,
++   "metadata": {},
++   "outputs": [],
++   "source": [
++    "# 함수 실행 부분\n",
++    "# 최신 정부 브리핑만 수집해 임베딩 → Neon DB 저장 (한 번 실행하고 다음 셀로 넘어감)\n",
++    "from verifive.briefing import run_briefing_update\n",
++    "\n",
++    "run_briefing_update()"
++   ]
++  },
+````

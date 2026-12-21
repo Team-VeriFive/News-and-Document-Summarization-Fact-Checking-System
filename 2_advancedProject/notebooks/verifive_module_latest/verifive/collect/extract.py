@@ -1,6 +1,7 @@
 # CELL 5. HTML 수집·메타데이터 추출 유틸, 네이버 기사 URL → Article 추출 (extract_from_url)
 # 처리 흐름 ②-2: 후보 URL → HTML 수집 → Article (본문 정제는 CELL 6 호출)
 from __future__ import annotations   # 타입 힌트를 문자열로 지연 평가
+import html as htmlmod
 import re
 import time
 
@@ -9,7 +10,7 @@ from bs4 import BeautifulSoup
 
 from ..article import Article
 from .clean import _apply_cleaning
-from .config import HEADERS, NAVER_BODY_SELECTOR
+from .config import HEADERS, NAVER_BODY_SELECTOR, KOREA_BODY_SELECTOR, KOREA_HEADER_SELECTOR
 
 # 네이버 기사 페이지에서 언론사명 추출 (찾지 못하면 None)
 def _naver_press(soup):
@@ -98,6 +99,41 @@ def extract_from_url(url: str) -> Article:
 
     # 발행일 언론사 값이 비어 있으면(False) 경고 추가.
     for ok, msg in [(art.published_at, "발행일 추출 실패: 수동 입력 필요 (상대 시점 해석 불가)"), (art.press, "언론사 추출 실패")]:
+        if not ok:
+            art.warnings.append(msg)
+    return art
+
+_KOREA_DATE = re.compile(r"^(\d{4})\.(\d{2})\.(\d{2})$")
+_KOREA_HEADER_NOISE = ("본문듣기", "공유", "부처별 뉴스 이동", "목록")
+# korea.kr 에서 정부 브리핑 자료 추출해오기.
+def extract_from_korea_briefing(url: str) -> Article:
+    """정책브리핑 브리핑 URL 한 건 → Article (제목·작성일·발표자·정제 본문)"""
+    art = Article(url=url, doc_type="gov_briefing")
+    try:
+        page = _fetch_html(url)
+    except Exception as e:
+        art.warnings.append(f"페이지 가져오기 실패: {e}")
+        return art
+    soup = BeautifulSoup(page, "lxml")
+    node = soup.select_one(KOREA_BODY_SELECTOR)
+    if not node:
+        art.warnings.append("본문 영역을 찾지 못했습니다: korea.kr 페이지 구조 변경일 수 있습니다.")
+        return art
+    for junk in node.select("script, style"):
+        junk.decompose()
+    body = node.get_text("\n", strip=True)
+    art.title = _meta(soup, "og:title", "twitter:title") or (soup.title.string if soup.title else None)
+    if art.title:
+        art.title = " ".join(htmlmod.unescape(art.title).split())     # &middot; &quot; 같은 HTML 기호를 일반 문자로, 공백 정리
+    header = soup.select_one(KOREA_HEADER_SELECTOR)
+    strings = list(header.stripped_strings) if header else []
+    m = _KOREA_DATE.match(strings[0]) if strings else None
+    art.published_at = f"{m[1]}-{m[2]}-{m[3]}" if m else None     # 2026.11.11 → 2026-11-11
+    art.press = strings[1] if len(strings) > 1 and strings[1] not in _KOREA_HEADER_NOISE else None
+    if art.press:
+        art.press = " ".join(art.press.split())
+    _apply_cleaning(art, body)
+    for ok, msg in [(art.published_at, "작성일 추출 실패"), (art.press, "발표자·부처 추출 실패")]:
         if not ok:
             art.warnings.append(msg)
     return art

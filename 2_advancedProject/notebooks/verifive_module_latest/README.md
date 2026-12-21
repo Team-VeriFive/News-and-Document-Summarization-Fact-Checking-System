@@ -103,3 +103,31 @@
 - 바뀐·추가된 함수·클래스 21개를 노트북과 AST 비교해 모두 같았습니다. `index.html`은 지운 주석 코드 줄만 다릅니다.
 - 문법 검사, import 연결, 패키지 빌드(`.py` 33개, `index.html` 포함)를 확인했습니다.
 - Colab·Neon 실제 실행은 아직 하지 않았습니다.
+
+## 2026-12-21 업데이트
+
+이 절은 위 내용보다 우선합니다. 기준 원본은 커밋 32c65b7의 노트북(47개 셀)입니다. 자세한 내용은 [업데이트 로그](../업데이트%20로그/2026-12-21_모듈화_업데이트_로그.md)를 봅니다.
+
+### 실행
+
+`run.ipynb` 셀 순서: 1. 패키지 설치 → 2. Drive·.env → 3. 생성기 적재 → **4. 정부 브리핑 수집 (`run_briefing_update()`)** → 5. 서버 실행
+
+4번 셀은 노트북 셀 39(함수 실행 부분)와 같습니다. 새 정부 브리핑을 받아 개발자 계정으로 `press_briefings`에 저장하고, 실패해도 다음 셀로 넘어갑니다.
+
+### 분리 위치 추가
+
+| 원본 셀 | 분리 파일 |
+|---|---|
+| CELL 3의 `KOREA_*` 설정 | `verifive/collect/config.py` |
+| CELL 5의 `extract_from_korea_briefing` | `verifive/collect/extract.py` |
+| CELL 8의 `list_korea_briefing_urls`, `collect_korea_briefings`, `save_articles_csv` | `verifive/collect/related.py` |
+| 셀 38 정부 브리핑 수집 함수 | `verifive/briefing/briefing.py` (새 폴더) |
+| 셀 39 함수 실행 부분 | `verifive/briefing/briefing.py`의 `run_briefing_update()`, 호출은 `run.ipynb` 4번 셀 |
+| 셀 40 스케줄러 (주석) | `verifive/briefing/briefing.py` 끝 (주석 그대로) |
+
+### 그 밖의 변경
+- `EvidencePipeline.ingest()`에 `known_article_ids` 인자를 추가했습니다(노트북 CELL 21과 같음).
+- 팀원이 단 설명 주석을 옮겼습니다. `collect.py` 첫 줄 제목을 지우고 `connection.py`에 `import psycopg`를 넣어 노트북과 같게 했습니다.
+
+### 검증
+노트북 전체와 AST로 비교했습니다. 다른 곳은 이미 정한 차이와 `briefing.py`의 두 가지(설정 ID를 `embedder.`로 읽음, `scheduler()` 안의 `_job_queue` import)뿐입니다. 문법 검사, import 연결, 패키지 빌드(`.py` 35개)를 확인했습니다. Colab 실행은 아직 하지 않았습니다.

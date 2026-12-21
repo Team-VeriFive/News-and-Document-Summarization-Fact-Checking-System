@@ -3,6 +3,7 @@ import os
 import threading                          # 추가: 풀을 한 번만 만들기 위한 잠금
 from contextlib import contextmanager
 
+import psycopg
 from pgvector.psycopg import register_vector
 from psycopg_pool import ConnectionPool   # 추가: 연결 재사용(연결 풀)
 
