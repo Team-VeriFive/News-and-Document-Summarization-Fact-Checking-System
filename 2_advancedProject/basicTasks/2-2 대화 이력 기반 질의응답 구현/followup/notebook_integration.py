@@ -172,6 +172,20 @@ for package_root in (FOLLOWUP_ROOT, RERANK_ROOT, MONITORING_ROOT):
     if str(package_root) not in sys.path:
         sys.path.insert(0, str(package_root))
 
+# 같은 Colab 커널에서 서비스를 재시작할 때도 새 커밋의 2-2 코드를 사용한다.
+# 패키지만 다시 읽으면 하위 모듈의 이전 클래스가 남으므로 의존성 순서로 갱신한다.
+import followup.conversation_memory
+importlib.reload(followup.conversation_memory)
+import followup.query_rewriter
+importlib.reload(followup.query_rewriter)
+import followup.service_integration
+importlib.reload(followup.service_integration)
+import followup.answer_quality
+importlib.reload(followup.answer_quality)
+import followup.conversation_job
+importlib.reload(followup.conversation_job)
+import followup
+importlib.reload(followup)
 from followup import (
     ConversationJobRunner,
     ConversationRuntime,
