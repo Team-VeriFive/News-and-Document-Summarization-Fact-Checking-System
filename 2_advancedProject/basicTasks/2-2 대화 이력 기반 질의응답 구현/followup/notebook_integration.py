@@ -12,7 +12,7 @@ from typing import Any
 
 SERVICE_CELL_MARKER = "# cell 23. UI 구현부"
 INTEGRATION_MARKER = "# VERIFIVE_2_2_RUNTIME_INTEGRATION"
-ENVIRONMENT_MARKER = 'SECRETS_DIR = "/content/drive/MyDrive/secrets"'
+ENVIRONMENT_MARKER = 'ENV_PATH = "/content/drive/MyDrive/secrets/.env"'
 COLAB_ENV_MARKER = "# VERIFIVE_COLAB_SECRETS_ENV"
 
 
@@ -26,14 +26,9 @@ def integrate_environment_cell(source: str) -> str:
         '# Colab 보안 비밀을 사용하므로 Drive 마운트는 생략합니다.\n',
         "Drive 마운트 생략",
     )
-    old = '''SECRETS_DIR = "/content/drive/MyDrive/secrets"
-ENV_PATH = next(
-    (os.path.join(SECRETS_DIR, n) for n in [".env", ".env.example"]
-     if os.path.isfile(os.path.join(SECRETS_DIR, n))),
-    None,
-)
-if ENV_PATH is None or not load_dotenv(ENV_PATH, override=True):
-    raise FileNotFoundError(f"{SECRETS_DIR} 에서 .env 를 읽지 못했습니다. 목록: {os.listdir(SECRETS_DIR)}")
+    old = '''ENV_PATH = "/content/drive/MyDrive/secrets/.env"
+if not load_dotenv(ENV_PATH):
+    raise FileNotFoundError(f"{ENV_PATH} 가 없습니다. 내 Drive의 secrets 폴더에 .env를 두세요.")
 '''
     new = '''# VERIFIVE_COLAB_SECRETS_ENV
 # 실행기가 미리 승인·캐시한 Colab 보안 비밀만 환경 변수에 주입합니다.
