@@ -39,5 +39,9 @@ RELATED_NEWS_CONFIG = {
     "request_interval": 0.1,         # 검색 API 호출 직전에 두는 대기 시간(초)
 }
 
-# 브리핑 수집 설정 중 정제 결과 검증(validate_record_object)에서 쓰는 값
+KOREA_BODY_SELECTOR = "div.article_body"      # 브리핑 본문 영역
+KOREA_HEADER_SELECTOR = "div.article_wrap"    # 작성일·발표자가 들어 있는 영역
+KOREA_SITEMAP_URL = "https://www.korea.kr/sitemap_briefing.xml"
+KOREA_URL_KEYWORD = "policyBriefingView"      # 이 주소만 사용 (presidentView 등은 제외)
+KOREA_REQUEST_INTERVAL = 1.0                  # 사이트 부담을 줄이기 위한 요청 간 대기(초)
 KOREA_MIN_BODY_CHARS = 200                    # 정제 후 본문이 이보다 짧으면 제외
