@@ -22,6 +22,7 @@ from ..pipeline import EvidencePipeline, NaverNewsSource, VectorRepository
 from ..rag import _get_generator, CITATION, CITATION_BLOCK
 # ASK_CONFIG는 search/evidence.py에 정의되어 있습니다. (EvidenceSearchManager도 같은 값을 읽음)
 from ..search import EvidenceSearchManager, ASK_CONFIG
+from .article_image import add_article_image
 
 # ──────────────── 요청 모델·설정 ────────────────
 class AskInput(BaseModel):
@@ -257,6 +258,8 @@ def _to_ui_payload(rag, retrieved, plain, elapsed_ms, info):
     """RAG 결과를 프론트엔드가 쓰는 JSON 구조로 변환한다."""
     # chunk_id → 청크 본문 매핑 (출처 스니펫 만들 때 사용)
     text_by_chunk = {c.get("chunk_id"): c.get("text", "") for c in retrieved}
+    if not insufficient:
+        add_article_image(sources)
 
     def snippet(cid):
         # 청크 본문을 SNIPPET_CHARS 길이로 잘라 미리보기로 사용
