@@ -1,3 +1,6 @@
+from ..storage import VectorLoadManager
+
+
 class HybridSearchManager:
     def __init__(self, vector_searcher, keyword_searcher):
         self._vector = vector_searcher    # 벡터 검색기 객체를 인스턴스 속성에 저장   ,  인스턴스 속성(쉽게말하면 객체 자기자신을지정한다)
