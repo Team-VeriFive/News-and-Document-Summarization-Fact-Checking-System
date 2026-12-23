@@ -42,7 +42,9 @@ Colab 셀에 있던 2-2 기능을 VSCode에서 수정·테스트할 수 있는 P
 | `followup/query_rewriter.py` | 재작성 프롬프트, JSON 파싱, 검증·폼백 |
 | `followup/service_integration.py` | 세션 메모리와 기존 답변 함수를 잇는 서비스 어댑터 |
 | `followup/conversation_job.py` | 질의 통일, 되묻기 응답, 대화 메타데이터, `evaluation.questions` 저장 |
-| `followup/evaluation.py` | 3B·14B 공통 M01~M05 평가 문항과 저장 로직 |
+| `followup/evaluation.py` | 3B·14B 공통 M01~M05 재작성 점검 문항과 저장 로직 |
+| `followup/quality_evaluation.py` | 같은 후보 풀의 원문/재작성 검색 및 답변 보정 전후 기록 |
+| `evaluation/` | 사람 검수 문항 형식, 검색·답변 평가기, L4 실행 절차 |
 | `followup/vllm_backend.py` | Qwen2.5-14B-Instruct-AWQ + vLLM L4 백엔드 |
 | `followup/cli.py` | 실제 모델 평가 실행 및 문항별·평균 지연 시간 출력 |
 | `ui/conversation_session.js` | 브라우저의 `session_id` 생성·재사용·재발급 |
@@ -149,6 +151,10 @@ python -m followup.cli --output results/rewrite_results_14b.jsonl
 수정 전 실패 이력 `eaf556c4808c`, `634a46b0ca7d`는 각각 구형 `article_ids` 전달과 같은 커널의 구형 모듈 캐시 때문에 `관련 구절 검색 중 · TypeError`가 발생한 건입니다. 모니터링에 남은 오류 2건은 이 이력이며 최종 성공 3건과 구분합니다. 모니터링의 다른 성공 요청 `9d2cc688282d`도 이번 최종 검증 3건에 포함하지 않았습니다.
 
 원시 응답, API·Neon 자동 대조 스크립트와 리포트, UI 관찰 결과와 화면 증거는 저장소 루트 `results/colab_l4_261217_final/`에 보관합니다. 제출하지 않은 textarea draft는 새로고침 시 복원되지 않는 비차단 제한이 남아 있습니다. 재정렬 점수는 외부 API·UI payload에 노출되지 않아 이번 실측에서는 최신 검색 계약으로 요청이 성공한다는 사실과 단위 테스트만 확인했으며 점수 전파를 검증한 것은 아닙니다. 별도 브리핑 업데이트의 `DEV_DATABASE no password supplied` 경고는 이 Q&A·모니터링 Neon 연결과 무관한 범위 밖 비차단 사항입니다.
+
+## 원문 vs 재작성 검색·답변 품질 평가
+
+`evaluation/README.md`의 절차에 따라 사람이 확인한 정답 문서 ID가 있는 개발/홀드아웃 문항을 분리하고, 같은 후보 풀에서 원문 질문과 재작성 질문의 Hit@k·MRR·nDCG를 비교할 수 있습니다. 미검수 문항은 지표에서 제외하며 검색 결과 0건이어도 빈 순위 목록으로 기록합니다. 답변 품질은 저장된 같은 RAG 결과에 `normalize_rag_result()`를 적용한 전후를 비교합니다. 이 도구만으로 실제 L4 품질 개선이 입증된 것은 아니며, 최종 수치는 실제 L4·Neon 실행 결과로만 보고합니다.
 
 ## 현재 검증 범위와 제한
 
