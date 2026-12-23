@@ -214,6 +214,61 @@
             .hist-q { flex:1; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
             .hist-date { color:var(--muted); font-size:12px; flex-shrink:0 }
             .hist-empty { color:var(--muted); text-align:center; padding:40px 0 }
+            #resultDialog.with-photo {
+            width: min(1186px, calc(100% - 30px));
+            background: transparent; border: 0; padding: 0; box-shadow: none
+            }
+            #resultDialog.with-photo[open] { display: flex; gap: 16px; align-items: flex-start }
+            #resultDialog.with-photo .dlg-main {
+            flex: 1; min-width: 0; background: var(--panel);
+            border: 1px solid var(--line); border-radius: 12px; padding: 26px
+            }
+            .photo-card {
+            width: 320px; flex-shrink: 0; position: sticky; top: 0;
+            background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px
+            }
+            .photo-card img { display: block; width: 100%; max-height: 360px; object-fit: contain; border-radius: 8px }
+            .photo-source { margin-top: 10px; font-size: 12px; overflow-wrap: anywhere }
+            @media (max-width: 900px) {
+            #resultDialog.with-photo[open] { flex-direction: column; align-items: stretch }
+            #resultDialog.with-photo .dlg-main { flex: none }
+            .photo-card { width: 100%; position: static }
+            }
+            .theme-switch { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; color: var(--muted) }
+.theme-switch input { position: absolute; opacity: 0; width: 1px; height: 1px }
+.slider { position: relative; width: 46px; height: 24px; border-radius: 999px; background: #b8c9c1; transition: background .3s }
+.slider::after {
+    content: ""; position: absolute; top: 3px; left: 3px;
+    width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .3s
+}
+.theme-switch input:checked + .slider { background: #00a577 }
+.theme-switch input:checked + .slider::after { transform: translateX(22px) }
+.theme-switch input:focus-visible + .slider { outline: 2px solid var(--green); outline-offset: 2px }
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0f1714; --panel: #16211d; --ink: #e2eee9; --muted: #95a8a0;
+    --green: #5fd3a8; --line: #2c3f37; --mint: #1f3a2f
+}
+[data-theme="dark"] .nav button { color: var(--muted) }
+[data-theme="dark"] .nav button.active { color: var(--ink) }
+[data-theme="dark"] code { background: #24352e }
+[data-theme="dark"] button.primary,
+[data-theme="dark"] .badge,
+[data-theme="dark"] .toast { background: #00795a; border-color: #00795a; color: #fff }
+[data-theme="dark"] .badge.gray { background: #5b6963 }
+[data-theme="dark"] .toast.error { background: #b3261e }
+[data-theme="dark"] .answer-box,
+[data-theme="dark"] .src-item,
+[data-theme="dark"] .hist-item:hover { background: #1c2a25 }
+[data-theme="dark"] .snippet { color: #b4c6be }
+[data-theme="dark"] .notice { background: #332a12; border-color: #6e5a1e; color: #f3d98b }
+[data-theme="dark"] .notice.info { background: var(--mint); border-color: var(--line); color: var(--ink) }
+[data-theme="dark"] .notice.warn,
+[data-theme="dark"] .state-box.err,
+[data-theme="dark"] .verdict.FALSE { background: #3a1c1a; border-color: #7d3a35; color: #ffb4ab }
+[data-theme="dark"] .verdict.TRUE { background: #143527; border-color: #2f7a57; color: #9be3c1 }
+[data-theme="dark"] .verdict.INSUFFICIENT { background: #332a12; border-color: #6e5a1e; color: #f3d98b }
         </style>
     </head>
     <body>
@@ -224,6 +279,11 @@
                     <strong>VeriFive</strong>
                     <small>근거 기반 뉴스 챗봇</small>
                 </div>
+                <label class="theme-switch">
+                다크모드
+             <input type="checkbox" id="themeToggle" role="switch">
+             <span class="slider" aria-hidden="true"></span>
+            </label>
             </div>
         </header>
 
@@ -293,6 +353,7 @@
 
         <!-- 결과 전용 모달 팝업창 -->
         <dialog id="resultDialog">
+            <div class="dlg-main"></div>
             <div class="dlg-head">
                 <h2>분석 결과 및 출처</h2>
                 <button type="button" id="closeDialogBtn">닫기 ✕</button>
@@ -343,10 +404,25 @@
                     <div id="sourceList" style="margin-top: 8px; font-size: 13px;"></div>
                 </div>
             </div>
+            <div id="photoCard" class="photo-card" hidden>
+            <img id="photoImg" alt="" referrerpolicy="no-referrer">
+            <div id="photoSource" class="photo-source"></div>
+            </div>
         </dialog>
 
         <script>
             const $ = id => document.getElementById(id);
+            function applyTheme(dark) {
+            document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+            $('themeToggle').checked = dark;
+            }
+let savedTheme = null;
+try { savedTheme = localStorage.getItem('theme'); } catch (_) { /* 저장소를 못 쓰면 밝은 모드 */ }
+applyTheme(savedTheme === 'dark');
+$('themeToggle').addEventListener('change', event => {
+    applyTheme(event.target.checked);
+    try { localStorage.setItem('theme', event.target.checked ? 'dark' : 'light'); } catch (_) { /* 저장 생략 */ }
+});
 
             const TABS = { qa: 'navQa', history: 'navHistory', guide: 'navGuide' };
 function switchTab(tabName) {
@@ -389,6 +465,7 @@ async function openHistory(id) {
     $('loadingState').hidden = true;
     $('errorState').hidden = true;
     $('result').hidden = true;
+    hidePhoto();
     $('resultDialog').showModal();
     try {
         const res = await fetch('/api/history/' + id);
@@ -454,7 +531,43 @@ async function openHistory(id) {
                 }
                 return item;
             }
+            function hidePhoto() {
+             const img = $('photoImg');
+            img.onload = img.onerror = null;   // 이전 기록의 사진이 늦게 뜨는 것을 막음
+            img.removeAttribute('src');
+            $('photoCard').hidden = true;
+            $('resultDialog').classList.remove('with-photo');
+            }
 
+            // 사진이 있는 첫 번째 출처를 보여주고, 불러오기에 실패하면 다음 출처를 시도
+            function renderPhoto(sources) {
+            hidePhoto();
+            const candidates = sources.filter(s => safeUrl(s.image_url));
+            const img = $('photoImg');
+
+            function tryShow(i) {
+            const s = candidates[i];
+                if (!s) { hidePhoto(); return; }
+                 img.onerror = () => tryShow(i + 1);
+                 img.onload = () => {
+            const box = $('photoSource');
+            const a = el('a', 'src-title', s.title || '(제목 없음)');
+            a.href = safeUrl(s.url) || s.image_url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            box.replaceChildren(
+                el('span', 'badge', '근거 ' + s.number), ' 참조 출처',
+                el('div', null, ''), a,
+                el('div', 'src-meta', [s.press, s.published_at].filter(Boolean).join(' · '))
+            );
+            img.alt = s.title || '기사 사진';
+            $('photoCard').hidden = false;
+            $('resultDialog').classList.add('with-photo');
+                     };
+                img.src = s.image_url;
+            }
+            tryShow(0);
+            }
             function renderResult(data) {
                 const sources = data.sources || [];
                 const v = data.validation || {};
@@ -535,6 +648,7 @@ async function openHistory(id) {
                     list.textContent = '인용된 출처가 없습니다.';
                     list.style.color = 'var(--muted)';
                 }
+                renderPhoto(data.insufficient ? [] : sources);
             }
 
             // 작업 진행률 조회 (서버가 근거 수집→임베딩→답변 생성을 순서대로 처리)
@@ -569,6 +683,7 @@ async function openHistory(id) {
                 const btn = $('generateButton');
                 btn.disabled = true;
                 $('result').hidden = true;
+                hidePhoto();
                 $('errorState').hidden = true;
                 $('loadingState').hidden = false;
                 setProgress(0, '요청 전송 중');
