@@ -1,10 +1,15 @@
-# CELL 6. 데이터 정제 규칙·본문 정제 함수
-# 처리 흐름 ②-3: Article 본문 정제 (정제 결과 검증은 CELL 7)
+# 본문 정제(CELL 6) + 정제 결과 검증(CELL 7)
 from __future__ import annotations   # 타입 힌트를 문자열로 지연 평가
 import html as htmlmod
 import re
+from typing import Any
 
 from ..article import Article
+from .config import KOREA_MIN_BODY_CHARS
+
+
+# CELL 6. 데이터 정제 규칙·본문 정제 함수
+# 처리 흐름 ②-3: Article 본문 정제 (정제 결과 검증은 CELL 7)
 
 # ──────────────── 데이터 정제 규칙 (개인정보·노이즈 문구를 찾는 정규식 모음) ────────────────
 
@@ -151,3 +156,20 @@ def _apply_cleaning(art: Article, raw: str):
 # 문단 단위 광고·구독 문구 탐지: 100자 이하이고 BOILERPLATE_MARKERS 중 하나가 들어 있으면 True
 def is_boilerplate(p: str) -> bool:
     return len(p) <= 100 and any(marker in p.lower() for marker in BOILERPLATE_MARKERS)
+
+
+# CELL 7. 정제 결과 검증 (데이터 정제·검증 함수 중 검증 부분)
+# 처리 흐름 ②-4: 정제 결과 검증 → 채택 심사 (CELL 8에서 validate_record_object 호출)
+
+# 비어 있으면 검증 오류로 처리하는 필수 필드
+REQUIRED_TEXT_FIELDS = ("title", "body")
+
+def validate_record_object(art: Article) -> dict[str, Any]:
+    """필수 필드 누락 검사. 뉴스 외 문서(gov_briefing)는 본문 최소 글자수도 검사한다."""
+    errors = []
+    missing = [f for f in REQUIRED_TEXT_FIELDS if not (getattr(art, f) or "").strip()]
+    if missing:
+        errors.append("필수 값 누락: " + ", ".join(missing))
+    elif art.doc_type != "news" and len(art.body.strip()) < KOREA_MIN_BODY_CHARS:
+        errors.append(f"본문이 너무 짧음({len(art.body.strip())}자 < {KOREA_MIN_BODY_CHARS}자)")
+    return {"errors": errors}
