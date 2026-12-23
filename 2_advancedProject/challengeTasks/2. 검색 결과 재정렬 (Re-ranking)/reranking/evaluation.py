@@ -128,6 +128,204 @@ def compare_metrics(detail_rows: Sequence[Mapping[str, Any]]) -> list[dict[str, 
     return output
 
 
+BASELINE_GROUPS = ("already_top1", "top2_3", "rank4_10", "rank11_plus", "candidate_miss")
+BASELINE_GROUP_LABELS = {
+    "already_top1": "기존 1위",
+    "top2_3": "기존 2~3위",
+    "rank4_10": "기존 4~10위",
+    "rank11_plus": "기존 11위 이하",
+    "candidate_miss": "후보 밖 누락",
+}
+
+
+def baseline_group(before_rank: int | None) -> str:
+    """재정렬 전 순위로 문항을 나누며 후보 밖 누락은 별도로 둔다."""
+    if before_rank is None:
+        return "candidate_miss"
+    if before_rank == 1:
+        return "already_top1"
+    if before_rank <= 3:
+        return "top2_3"
+    if before_rank <= 10:
+        return "rank4_10"
+    return "rank11_plus"
+
+
+def _optional_rank(value: Any) -> int | None:
+    if value is None or value == "":
+        return None
+    return int(value)
+
+
+def _rank_outcome(before: int | None, after: int | None) -> str:
+    if before is None and after is not None:
+        return "improved"
+    if before is not None and after is None:
+        return "worsened"
+    if before is None:
+        return "unchanged"
+    if after < before:
+        return "improved"
+    if after > before:
+        return "worsened"
+    return "unchanged"
+
+
+def effectiveness_from_detail(detail_rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """전체 평균이 가리는 난이도별 실익과 후보 누락을 분리해 요약한다."""
+    if not detail_rows:
+        raise ValueError("실효성 분석에는 하나 이상의 문항이 필요합니다.")
+
+    rows: list[dict[str, Any]] = []
+    for original in detail_rows:
+        row = dict(original)
+        before = _optional_rank(row.get("before_first_gold_rank"))
+        after = _optional_rank(row.get("after_first_gold_rank"))
+        row["before_first_gold_rank"] = before
+        row["after_first_gold_rank"] = after
+        row["baseline_group"] = baseline_group(before)
+        row["rank_outcome"] = _rank_outcome(before, after)
+        rows.append(row)
+
+    groups: list[dict[str, Any]] = []
+    for group in BASELINE_GROUPS:
+        selected = [row for row in rows if row["baseline_group"] == group]
+        output: dict[str, Any] = {
+            "baseline_group": group,
+            "question_count": len(selected),
+            "improved_count": sum(row["rank_outcome"] == "improved" for row in selected),
+            "worsened_count": sum(row["rank_outcome"] == "worsened" for row in selected),
+        }
+        if selected:
+            metrics = {
+                item["method"]: item
+                for item in compare_metrics(selected)
+            }
+            for name in METRIC_NAMES:
+                output[f"before_{name}"] = metrics["before"][name]
+                output[f"after_{name}"] = metrics["after"][name]
+                output[f"delta_{name}"] = metrics["delta(after-before)"][name]
+        else:
+            for name in METRIC_NAMES:
+                output[f"before_{name}"] = None
+                output[f"after_{name}"] = None
+                output[f"delta_{name}"] = None
+        groups.append(output)
+
+    hard_rows = [
+        row for row in rows
+        if row["before_first_gold_rank"] is not None
+        and row["before_first_gold_rank"] > 3
+    ]
+    improved = sum(row["rank_outcome"] == "improved" for row in rows)
+    hard_improved = sum(row["rank_outcome"] == "improved" for row in hard_rows)
+    if not hard_rows:
+        evidence_status = "insufficient_hard_cases"
+    elif hard_improved == 0:
+        evidence_status = "no_hard_case_improvement"
+    else:
+        evidence_status = "hard_case_improvement_observed"
+
+    return {
+        "question_count": len(rows),
+        "candidate_hit_count": sum(row["before_first_gold_rank"] is not None for row in rows),
+        "candidate_miss_count": sum(row["before_first_gold_rank"] is None for row in rows),
+        "candidate_miss_recovered_count": sum(
+            row["before_first_gold_rank"] is None
+            and row["after_first_gold_rank"] is not None
+            for row in rows
+        ),
+        "improved_count": improved,
+        "worsened_count": sum(row["rank_outcome"] == "worsened" for row in rows),
+        "unchanged_count": sum(row["rank_outcome"] == "unchanged" for row in rows),
+        "top3_only_improvement_count": sum(
+            row["rank_outcome"] == "improved"
+            and row["before_first_gold_rank"] is not None
+            and row["before_first_gold_rank"] <= 3
+            for row in rows
+        ),
+        "hard_case_count": len(hard_rows),
+        "hard_improved_count": hard_improved,
+        "hard_worsened_count": sum(row["rank_outcome"] == "worsened" for row in hard_rows),
+        "evidence_status": evidence_status,
+        "mean_retrieval_ms": sum(float(row.get("retrieval_ms") or 0.0) for row in rows) / len(rows),
+        "mean_rerank_ms": sum(float(row.get("rerank_ms") or 0.0) for row in rows) / len(rows),
+        "mean_total_ms": sum(float(row.get("total_ms") or 0.0) for row in rows) / len(rows),
+        "groups": groups,
+    }
+
+
+def build_effectiveness_summary(effectiveness: Mapping[str, Any]) -> str:
+    """유지·제거 판정에 필요한 증거를 기존 성능 홍보와 분리해 표시한다."""
+    status_messages = {
+        "insufficient_hard_cases": (
+            "기존 검색에서 정답이 4위 이하인 문항이 없어 Reranker의 필요성을 판정할 수 없다. "
+            "현재 결과는 실효성 입증 근거가 아니며, 독립 평가 문항을 추가해야 한다."
+        ),
+        "no_hard_case_improvement": (
+            "기존 4위 이하 문항에서 개선이 확인되지 않는다. 추가 지연을 감수하고 유지할 근거가 약하므로 "
+            "제거 또는 조건적 적용을 우선 검토한다."
+        ),
+        "hard_case_improvement_observed": (
+            "기존 4위 이하 문항에서 개선이 확인된다. 다만 악화 문항과 추가 지연을 함께 검토한 뒤 "
+            "유지·조건적 적용 여부를 결정한다."
+        ),
+    }
+    lines = [
+        "# Reranker 유지·제거 판정 리포트",
+        "",
+        "## 판정",
+        "",
+        status_messages[str(effectiveness["evidence_status"])],
+        "",
+        f"- 전체 문항: {effectiveness['question_count']}개",
+        f"- 개선·악화·유지: {effectiveness['improved_count']}·{effectiveness['worsened_count']}·{effectiveness['unchanged_count']}개",
+        f"- 기존 4위 이하 문항: {effectiveness['hard_case_count']}개 (그중 개선 {effectiveness['hard_improved_count']}개, 악화 {effectiveness['hard_worsened_count']}개)",
+        f"- 기존 1~3위 문항만 개선: {effectiveness['top3_only_improvement_count']}개",
+        f"- 후보 안 정답 비율: {effectiveness['candidate_hit_count']}/{effectiveness['question_count']}",
+        f"- 후보 밖 누락: {effectiveness['candidate_miss_count']}개 (재정렬로 복구 {effectiveness['candidate_miss_recovered_count']}개)",
+        "",
+        "후보 밖 누락은 기존 검색의 재현율 문제다. Reranker는 같은 후보 안의 순서만 바꾸므로 이 문항의 개선 여부로 실효성을 판정하지 않는다.",
+        "",
+        "## 기존 검색 순위별 비교",
+        "",
+        "| 기존 정답 순위 | 문항 | 개선 | 악화 | Hit@1 전 | Hit@1 후 | MRR@10 전 | MRR@10 후 | MRR 변화 |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for row in effectiveness["groups"]:
+        def format_value(value: Any, signed: bool = False) -> str:
+            if value is None:
+                return "-"
+            return f"{float(value):+.4f}" if signed else f"{float(value):.4f}"
+
+        lines.append(
+            f"| {BASELINE_GROUP_LABELS[row['baseline_group']]} | {row['question_count']} "
+            f"| {row['improved_count']} | {row['worsened_count']} "
+            f"| {format_value(row['before_Hit@1'])} | {format_value(row['after_Hit@1'])} "
+            f"| {format_value(row['before_MRR@10'])} | {format_value(row['after_MRR@10'])} "
+            f"| {format_value(row['delta_MRR@10'], signed=True)} |"
+        )
+    lines.extend([
+        "",
+        "## 추가 처리 시간",
+        "",
+        f"- 기존 검색 평균: {effectiveness['mean_retrieval_ms']:.1f} ms",
+        f"- 재정렬 추가 평균: {effectiveness['mean_rerank_ms']:.1f} ms",
+        f"- 재정렬 포함 전체 평균: {effectiveness['mean_total_ms']:.1f} ms",
+        "",
+        "## 해석 규칙",
+        "",
+        "1. 기존 4위 이하 문항이 없거나 너무 적으면 실효성 판정을 보류하고 독립 문항을 추가한다.",
+        "2. 기존 1~3위 문항만 좋아지고 4위 이하 문항의 이득이 없으면 제거 또는 조건적 적용을 검토한다.",
+        "3. 4위 이하 문항의 이득이 있어도 악화 문항과 추가 지연이 팀의 서비스 기준에 맞는지 확인한다.",
+        "4. 후보 밖 누락은 평가에서 제외하지 말고 기존 검색 개선 과제로 분리한다.",
+        "",
+        "기존 16문항은 회귀 기준으로 유지하되, 새 문항은 독립적으로 만든 뒤 기존 검색 순위를 보고 그룹을 나눈다. 어려운 문항만 골라 전체 지표를 다시 계산하지 않는다.",
+        "",
+    ])
+    return "\n".join(lines)
+
+
 def _rank_status(before: int | None, after: int | None) -> str:
     if before is not None and after is not None:
         return "both_ranked"
@@ -219,6 +417,8 @@ def evaluate_cases(
             "after_first_gold_rank": after_rank,
             "rank_change_positive_is_improvement": rank_change,
             "rank_status": _rank_status(before_rank, after_rank),
+            "baseline_group": baseline_group(before_rank),
+            "rank_outcome": _rank_outcome(before_rank, after_rank),
             "before_top1_article_id": article_id(before_articles[0]) if before_articles else None,
             "after_top1_article_id": article_id(after_articles[0]) if after_articles else None,
             "retrieval_ms": round(retrieval_ms, 3),
@@ -253,6 +453,7 @@ def evaluate_cases(
     return {
         "metadata": result_metadata,
         "metrics": compare_metrics(details),
+        "effectiveness": effectiveness_from_detail(details),
         "detail": details,
         "rankings": rankings,
     }
@@ -357,11 +558,18 @@ def save_evaluation_results(result: Mapping[str, Any], output_dir: str | Path) -
         "detail": output / "reranking_detail.csv",
         "rankings": output / "reranking_rankings.jsonl",
         "summary": output / "reranking_summary.md",
+        "by_baseline": output / "reranking_by_baseline.csv",
+        "effectiveness": output / "reranking_effectiveness.md",
     }
     _write_csv(paths["metrics"], result["metrics"])
     _write_csv(paths["detail"], result["detail"])
+    _write_csv(paths["by_baseline"], result["effectiveness"]["groups"])
     with paths["rankings"].open("w", encoding="utf-8") as handle:
         for row in result["rankings"]:
             handle.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n")
     paths["summary"].write_text(build_summary(result), encoding="utf-8")
+    paths["effectiveness"].write_text(
+        build_effectiveness_summary(result["effectiveness"]),
+        encoding="utf-8",
+    )
     return paths

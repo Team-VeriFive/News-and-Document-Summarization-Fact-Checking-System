@@ -1,0 +1,6 @@
+﻿baseline_group,question_count,improved_count,worsened_count,before_Hit@1,after_Hit@1,delta_Hit@1,before_Hit@3,after_Hit@3,delta_Hit@3,before_Hit@5,after_Hit@5,delta_Hit@5,before_Hit@10,after_Hit@10,delta_Hit@10,before_MRR@10,after_MRR@10,delta_MRR@10
+already_top1,15,0,0,1.0,1.0,0.0,1.0,1.0,0.0,1.0,1.0,0.0,1.0,1.0,0.0,1.0,1.0,0.0
+top2_3,1,1,0,0.0,1.0,1.0,1.0,1.0,0.0,1.0,1.0,0.0,1.0,1.0,0.0,0.5,1.0,0.5
+rank4_10,0,0,0,,,,,,,,,,,,,,,
+rank11_plus,0,0,0,,,,,,,,,,,,,,,
+candidate_miss,0,0,0,,,,,,,,,,,,,,,

@@ -7,9 +7,13 @@ import unittest
 from pathlib import Path
 
 from reranking.evaluation import (
+    BASELINE_GROUPS,
     EvalCase,
+    baseline_group,
+    build_effectiveness_summary,
     compare_metrics,
     deduplicate_articles,
+    effectiveness_from_detail,
     evaluate_cases,
     first_gold_rank,
     load_eval_set,
@@ -34,6 +38,16 @@ class ReverseReranker:
         for rank, item in enumerate(output[:top_k], 1):
             item["rank"] = rank
         return output[:top_k]
+
+
+def detail(before, after, *, retrieval_ms=100, rerank_ms=200, total_ms=300):
+    return {
+        "before_first_gold_rank": before,
+        "after_first_gold_rank": after,
+        "retrieval_ms": retrieval_ms,
+        "rerank_ms": rerank_ms,
+        "total_ms": total_ms,
+    }
 
 
 class EvaluationTests(unittest.TestCase):
@@ -75,6 +89,83 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(metrics["after"]["Hit@1"], 0.5)
         self.assertEqual(metrics["delta(after-before)"]["Hit@3"], 0)
 
+    def test_baseline_groups_cover_every_original_rank(self):
+        observed = [baseline_group(rank) for rank in (1, 2, 3, 4, 10, 11, 100, None)]
+        self.assertEqual(
+            observed,
+            [
+                "already_top1",
+                "top2_3",
+                "top2_3",
+                "rank4_10",
+                "rank4_10",
+                "rank11_plus",
+                "rank11_plus",
+                "candidate_miss",
+            ],
+        )
+        self.assertEqual(set(observed), set(BASELINE_GROUPS))
+
+    def test_top3_only_gain_is_not_hard_case_evidence(self):
+        result = effectiveness_from_detail([
+            detail(1, 1),
+            detail("2", "1"),
+            detail(3, 3),
+        ])
+        self.assertEqual(result["question_count"], 3)
+        self.assertEqual(result["improved_count"], 1)
+        self.assertEqual(result["unchanged_count"], 2)
+        self.assertEqual(result["top3_only_improvement_count"], 1)
+        self.assertEqual(result["hard_case_count"], 0)
+        self.assertEqual(result["evidence_status"], "insufficient_hard_cases")
+        self.assertEqual(result["mean_rerank_ms"], 200)
+        report = build_effectiveness_summary(result)
+        self.assertIn("실효성 입증 근거가 아니며", report)
+        self.assertIn("독립 평가 문항을 추가", report)
+
+    def test_hard_case_gain_and_worsening_are_reported(self):
+        result = effectiveness_from_detail([
+            detail(4, 1),
+            detail(11, 2),
+            detail(5, 8),
+            detail(1, 1),
+        ])
+        self.assertEqual(result["hard_case_count"], 3)
+        self.assertEqual(result["hard_improved_count"], 2)
+        self.assertEqual(result["hard_worsened_count"], 1)
+        self.assertEqual(result["worsened_count"], 1)
+        self.assertEqual(result["evidence_status"], "hard_case_improvement_observed")
+        self.assertIn("악화 문항과 추가 지연", build_effectiveness_summary(result))
+
+    def test_hard_cases_without_gain_support_removal_review(self):
+        result = effectiveness_from_detail([
+            detail(4, 4),
+            detail(12, 15),
+            detail(2, 1),
+        ])
+        self.assertEqual(result["hard_case_count"], 2)
+        self.assertEqual(result["hard_improved_count"], 0)
+        self.assertEqual(result["hard_worsened_count"], 1)
+        self.assertEqual(result["evidence_status"], "no_hard_case_improvement")
+        self.assertIn("제거 또는 조건적 적용", build_effectiveness_summary(result))
+
+    def test_candidate_miss_is_separate_from_reranking_effect(self):
+        result = effectiveness_from_detail([
+            detail(None, None),
+            detail("", ""),
+            detail(None, 4),
+            detail(4, 1),
+        ])
+        self.assertEqual(result["candidate_miss_count"], 3)
+        self.assertEqual(result["candidate_miss_recovered_count"], 1)
+        self.assertEqual(result["candidate_hit_count"], 1)
+        self.assertEqual(result["hard_case_count"], 1)
+        groups = {row["baseline_group"]: row for row in result["groups"]}
+        self.assertEqual(groups["candidate_miss"]["question_count"], 3)
+        self.assertEqual(groups["candidate_miss"]["improved_count"], 1)
+        self.assertEqual(groups["rank4_10"]["question_count"], 1)
+        self.assertIn("기존 검색의 재현율 문제", build_effectiveness_summary(result))
+
     def test_evaluation_uses_same_candidates_and_reports_missing_gold(self):
         case = EvalCase("T01", "테스트 질문", ("b", "missing"))
         candidates = [
@@ -101,10 +192,13 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(row["before_first_gold_rank"], 2)
         self.assertEqual(row["after_first_gold_rank"], 1)
         self.assertEqual(row["rank_change_positive_is_improvement"], 1)
+        self.assertEqual(row["baseline_group"], "top2_3")
+        self.assertEqual(row["rank_outcome"], "improved")
         self.assertEqual(row["missing_gold_article_ids"], "missing")
         self.assertEqual(row["n_gold_in_db"], 1)
         self.assertEqual(search_calls[0]["top_k"], 100)
         self.assertEqual(result["metrics"][1]["Hit@1"], 1.0)
+        self.assertEqual(result["effectiveness"]["evidence_status"], "insufficient_hard_cases")
         self.assertEqual(result["metadata"]["questions_with_missing_gold"], 1)
         self.assertEqual(result["rankings"][0]["before"][0]["article_id"], "a")
         self.assertEqual(result["rankings"][0]["after"][0]["article_id"], "b")
@@ -121,7 +215,7 @@ class EvaluationTests(unittest.TestCase):
                 BrokenReranker(),
             )
 
-    def test_results_are_saved_as_csv_jsonl_and_summary(self):
+    def test_results_are_saved_as_csv_jsonl_and_summaries(self):
         result = evaluate_cases(
             [EvalCase("T01", "테스트", ("a",))],
             lambda **kwargs: [{"article_id": "a", "chunk_id": "a-1", "text": "A", "score": 1.0}],
@@ -134,12 +228,17 @@ class EvaluationTests(unittest.TestCase):
             self.assertTrue(all(path.is_file() for path in paths.values()))
             with paths["metrics"].open(encoding="utf-8-sig", newline="") as handle:
                 self.assertEqual(len(list(csv.DictReader(handle))), 3)
+            with paths["by_baseline"].open(encoding="utf-8-sig", newline="") as handle:
+                self.assertEqual(len(list(csv.DictReader(handle))), len(BASELINE_GROUPS))
             lines = paths["rankings"].read_text(encoding="utf-8").splitlines()
             self.assertEqual(json.loads(lines[0])["question_id"], "T01")
             summary = paths["summary"].read_text(encoding="utf-8")
             self.assertIn("Hit@1", summary)
             self.assertIn("fake-rev", summary)
             self.assertIn("모든 정답 URL", summary)
+            effectiveness = paths["effectiveness"].read_text(encoding="utf-8")
+            self.assertIn("Reranker 유지·제거 판정 리포트", effectiveness)
+            self.assertIn("재정렬 추가 평균", effectiveness)
 
 
 if __name__ == "__main__":
